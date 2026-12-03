@@ -8,12 +8,16 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 |---|--------|---------|--------|
 | 1 | `docs: agregar especificación del proyecto` | Documento funcional y técnico del proyecto | Completado |
 | 2 | `feat: crear catálogo de roles` | Roles `USER`, `ADMIN` y `SUPERADMIN` en el backend | Completado |
+| 3 | `chore: agregar MySQL local para desarrollo` | MySQL 8 en Docker para pruebas locales | Completado |
+| 4 | `feat: exponer catálogo de roles en la API` | Endpoint `GET /api/v1/roles` y su prueba de integración | Completado |
+| 5 | `feat: mostrar roles del sistema en el frontend` | Pantalla React con estados de carga, error y vacío | Completado |
 
 ## Flujo de ramas
 
 - `main`: rama inicial del repositorio.
 - `develop`: rama de integración creada a partir de `main`.
 - `feature/roles`: rama de trabajo del catálogo de roles, creada a partir de `develop`.
+- `feature/roles-frontend`: rama de la API y la pantalla de roles, creada a partir de `develop` después del merge del primer PR.
 - `test` y `prod`: se crearán al configurar los ambientes de despliegue.
 
 ## Commit 1 — Documentación base
@@ -134,3 +138,189 @@ Al arrancar, Flyway crea la tabla `roles` y registra los tres roles iniciales.
 3. Configurar Spring Security y JWT.
 4. Agregar el usuario `SUPERADMIN` inicial de forma segura.
 5. Implementar endpoints de perfil y administración de usuarios.
+
+## Commit 3 — MySQL local para desarrollo
+
+### Objetivo
+
+Tener una base MySQL reproducible para probar la aplicación sin depender del servidor de EC2 ni de una instalación local manual.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `docker-compose.dev.yml` | Servicio MySQL 8.4 con base, usuario, volumen y healthcheck |
+| `.gitignore` | Exclusión de `.env`, archivos del sistema e IDE |
+
+### Decisiones técnicas
+
+- **Solo para desarrollo**: este compose no reemplaza el despliegue final de EC2.
+- **Credenciales locales**: los valores por defecto son exclusivamente para desarrollo y pueden cambiarse con variables de entorno.
+- **Volumen persistente**: `taskpilot_mysql_dev` conserva los datos entre reinicios del contenedor.
+- **Healthcheck**: permite saber cuándo MySQL está listo antes de arrancar el backend.
+- **Sin secretos versionados**: `.env` y variantes quedan fuera de Git.
+
+### Cómo levantar la base local
+
+Desde la raíz del repositorio:
+
+```powershell
+docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml ps
+```
+
+La base queda disponible en `localhost:3306` con:
+
+| Variable | Valor local por defecto |
+|----------|--------------------------|
+| `DB_NAME` | `taskpilot` |
+| `DB_USER` | `taskpilot_user` |
+| `DB_PASSWORD` | `taskpilot_dev_password` |
+
+Para detenerla sin borrar los datos:
+
+```powershell
+docker compose -f docker-compose.dev.yml down
+```
+
+Para eliminar también el volumen de desarrollo:
+
+```powershell
+docker compose -f docker-compose.dev.yml down -v
+```
+
+## Commit 4 — API del catálogo de roles
+
+### Endpoint
+
+```http
+GET /api/v1/roles
+```
+
+Respuesta verificada contra MySQL local:
+
+```json
+[
+  { "id": 1, "name": "USER" },
+  { "id": 2, "name": "ADMIN" },
+  { "id": 3, "name": "SUPERADMIN" }
+]
+```
+
+### Archivos agregados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/src/main/java/utez/taskpilot/dto/RoleResponse.java` | DTO de salida con `id` y `name` |
+| `TaskPilot/src/main/java/utez/taskpilot/service/RoleService.java` | Consulta y ordena los roles por jerarquía |
+| `TaskPilot/src/main/java/utez/taskpilot/controller/RoleController.java` | Expone `GET /api/v1/roles` |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/RoleControllerTest.java` | Prueba de integración del endpoint |
+
+### Decisiones técnicas
+
+- **DTO en lugar de la entidad**: la API no expone directamente el modelo JPA.
+- **Orden por jerarquía**: `USER`, `ADMIN`, `SUPERADMIN`, usando el orden del enum.
+- **Endpoint público temporal**: todavía no existe autenticación; será protegido cuando se configure Spring Security.
+- **Prueba con contexto completo**: `@SpringBootTest` garantiza que Flyway siembra los roles antes de consultar la API.
+
+### Verificación
+
+```powershell
+$env:JAVA_HOME="C:\Users\ameri\.jdks\openjdk-25.0.2"
+.\mvnw.cmd test
+```
+
+Resultado: **5 pruebas ejecutadas, 0 fallos, 0 errores**.
+
+## Commit 5 — Pantalla de roles en el frontend
+
+### Objetivo
+
+Validar el flujo completo desde la interfaz: el navegador consulta la API, recibe los roles sembrados y los presenta como niveles de acceso.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilotFront/vite.config.ts` | Proxy de `/api` hacia `http://localhost:8080` |
+| `TaskPilotFront/src/types/role.ts` | Tipos `Role` y `RoleName` |
+| `TaskPilotFront/src/services/roles.ts` | Cliente `fetchRoles` con validación de respuesta |
+| `TaskPilotFront/src/utils/roleDetails.ts` | Descripciones, etiquetas y alcance de cada rol |
+| `TaskPilotFront/src/components/RoleCard.tsx` | Tarjeta de rol con medidor de alcance |
+| `TaskPilotFront/src/pages/RolesPage.tsx` | Página con carga, error, vacío y datos en vivo |
+| `TaskPilotFront/src/App.tsx` | Reemplazo de la demo de Vite por la página de roles |
+| `TaskPilotFront/src/index.css` | Tokens de color, tipografía y base visual |
+| `TaskPilotFront/src/App.css` | Layout, tarjetas, estados y responsive |
+| `TaskPilotFront/index.html` | Idioma español, metadatos y título de TaskPilot |
+
+### Dirección visual
+
+La pantalla se plantea como un **panel de control de acceso**: una escalera de tres estaciones donde cada rol ocupa un nivel, con marcadores numéricos, medidores de alcance y una línea que conecta la jerarquía. La tipografía técnica y la paleta verde petróleo con acento ámbar refuerzan la idea de operación y control sin caer en un dashboard genérico.
+
+### Estados de interfaz
+
+- **Cargando**: esqueletos de las tarjetas y estado `CONECTANDO`.
+- **Error**: mensaje con el estado HTTP, indicación de revisar el backend y botón `Reintentar`.
+- **Vacío**: invitación a ejecutar las migraciones de Flyway.
+- **Éxito**: roles en vivo, contador, estado de la API y botón `Actualizar`.
+
+### Accesibilidad y responsive
+
+- Estado de conexión anunciado con `aria-live`.
+- Lista semántica de roles y encabezados jerárquicos.
+- Foco visible en enlaces y botones.
+- Animaciones desactivadas con `prefers-reduced-motion`.
+- Layout de dos columnas en escritorio y una columna en pantallas pequeñas.
+
+### Verificación
+
+```powershell
+cd TaskPilotFront
+npm.cmd run lint
+npm.cmd run build
+```
+
+Resultado: lint sin errores y build de producción correcto. También se revisó la pantalla con el backend y MySQL local en ejecución.
+
+### Cómo probar el flujo completo
+
+1. Levantar MySQL local:
+
+```powershell
+docker compose -f docker-compose.dev.yml up -d
+```
+
+2. Arrancar el backend desde `TaskPilot`:
+
+```powershell
+$env:JAVA_HOME="C:\Users\ameri\.jdks\openjdk-25.0.2"
+$env:DB_HOST="localhost"
+$env:DB_PORT="3306"
+$env:DB_NAME="taskpilot"
+$env:DB_USER="taskpilot_user"
+$env:DB_PASSWORD="taskpilot_dev_password"
+.\mvnw.cmd spring-boot:run
+```
+
+3. Arrancar el frontend desde `TaskPilotFront`:
+
+```powershell
+npm.cmd run dev
+```
+
+4. Abrir `http://localhost:5173`.
+
+> En PowerShell, si `npm` está bloqueado por la política de ejecución de scripts, usar `npm.cmd`.
+
+## Estado actual y siguientes pasos
+
+El catálogo de roles ya funciona de extremo a extremo: MySQL local, migraciones Flyway, endpoint REST y pantalla React. El endpoint sigue siendo público y de solo lectura porque la autenticación todavía no forma parte de esta entrega.
+
+Siguiente secuencia recomendada:
+
+1. Crear la entidad `User` con relación a `Role`.
+2. Implementar registro e inicio de sesión con BCrypt.
+3. Configurar Spring Security y JWT.
+4. Proteger `/api/v1/roles` y agregar autorización por rol.
+5. Crear el usuario `SUPERADMIN` inicial de forma segura.
+6. Implementar perfil y administración de usuarios.
