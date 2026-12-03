@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AppLink } from '../components/AppLink'
 import { RoleCard } from '../components/RoleCard'
+import { TopBar } from '../components/TopBar'
 import { fetchRoles } from '../services/roles'
 import type { Role } from '../types/role'
 
@@ -15,6 +17,10 @@ export function RolesPage() {
     setState('loading')
     setErrorMessage('')
     setRequestId((id) => id + 1)
+  }, [])
+
+  useEffect(() => {
+    document.title = 'TaskPilot · Roles del sistema'
   }, [])
 
   useEffect(() => {
@@ -43,20 +49,16 @@ export function RolesPage() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <a className="wordmark" href="/" aria-label="TaskPilot, inicio">
-          TASKPILOT<span>/</span>
-        </a>
-
-        <div className="topbar-status" aria-live="polite">
-          <span className={`status-dot status-dot--${state}`} aria-hidden="true" />
-          <span className="topbar-status__text">
-            {isLoading ? 'CONECTANDO' : isError ? 'API SIN RESPUESTA' : 'API EN LÍNEA'}
-          </span>
-          <span className="topbar-status__divider" aria-hidden="true" />
-          <span className="topbar-status__endpoint">GET /api/v1/roles</span>
-        </div>
-      </header>
+      <TopBar
+        action={
+          <AppLink className="topbar-link" to="/registro">
+            Crear cuenta
+          </AppLink>
+        }
+        statusState={state}
+        statusLabel={isLoading ? 'Conectando' : isError ? 'API sin respuesta' : 'API en línea'}
+        endpoint="GET /api/v1/roles"
+      />
 
       <main className="roles-layout">
         <section className="intro" aria-labelledby="page-title">
