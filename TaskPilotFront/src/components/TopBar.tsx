@@ -13,6 +13,11 @@ interface TopBarProps {
   onLogout?: () => void
 }
 
+function navClass(path: string): string {
+  const current = window.location.pathname.replace(/\/+$/, '') || '/'
+  return `topbar-nav__link${current === path ? ' is-active' : ''}`
+}
+
 export function TopBar({ action, statusState, statusLabel, endpoint, user, onLogout }: TopBarProps) {
   return (
     <header className="topbar">
@@ -21,6 +26,22 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
       </AppLink>
 
       <div className="topbar-actions">
+        {user && (
+          <nav className="topbar-nav" aria-label="Secciones">
+            <AppLink className={navClass('/')} to="/">
+              Roles
+            </AppLink>
+            <AppLink className={navClass('/perfil')} to="/perfil">
+              Perfil
+            </AppLink>
+            {user.role !== 'USER' && (
+              <AppLink className={navClass('/admin/usuarios')} to="/admin/usuarios">
+                Usuarios
+              </AppLink>
+            )}
+          </nav>
+        )}
+
         {action}
 
         {user && (

@@ -11,6 +11,7 @@ export interface AuthContextValue {
   login: (input: LoginInput) => Promise<User>
   logout: () => void
   refreshUser: () => Promise<void>
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
