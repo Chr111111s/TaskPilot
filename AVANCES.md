@@ -16,6 +16,9 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 8 | `feat: crear pantalla de registro en el frontend` | Formulario React conectado a la API y estado de éxito | Completado |
 | 9 | `feat: implementar autenticación JWT en la API` | Login, `/auth/me`, filtro JWT y protección de endpoints | Completado |
 | 10 | `feat: crear inicio de sesión y sesión en el frontend` | Login, contexto de sesión, rutas protegidas y logout | Completado |
+| 11 | `feat: agregar perfil y SUPERADMIN inicial` | Perfil autenticado y creación segura del primer SUPERADMIN | Completado |
+| 12 | `feat: implementar administración de usuarios en la API` | Listado, edición, estado y asignación de roles con reglas | Completado |
+| 13 | `feat: crear pantallas de perfil y administración de usuarios` | Perfil editable, registro de cuentas y navegación por rol | Completado |
 
 ## Flujo de ramas
 
@@ -25,6 +28,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `feature/roles-frontend`: rama de la API y la pantalla de roles, creada a partir de `develop` después del merge del primer PR.
 - `feature/user-registration`: rama del registro de usuarios, creada a partir de `develop` después del merge del segundo PR.
 - `feature/auth-jwt`: rama de autenticación JWT, creada a partir de `develop` después del merge del registro.
+- `feature/user-administration`: rama de perfil y administración de usuarios, creada a partir de `develop` después del merge de JWT.
 - `test` y `prod`: se crearán al configurar los ambientes de despliegue.
 
 ## Commit 1 — Documentación base
@@ -673,23 +677,182 @@ npm.cmd run build
 
 Resultado: lint sin errores y build de producción correcto. El servidor de Vite se levantó y el proxy `/api` respondió `401` en `/api/v1/roles` sin token, como se esperaba. La verificación funcional del backend se hizo por HTTP contra MySQL real; la interacción visual del navegador queda pendiente de una prueba manual o de incorporar Playwright en un corte posterior.
 
+## Commit 11 — Perfil autenticado y SUPERADMIN inicial
+
+### Endpoints
+
+```http
+GET /api/v1/profile
+PUT /api/v1/profile
+```
+
+`GET` devuelve el usuario autenticado. `PUT` acepta únicamente el nombre:
+
+```json
+{
+  "name": "Ana Pérez Actualizada"
+}
+```
+
+El correo y el rol no se pueden cambiar desde el perfil; los administra un SUPERADMIN.
+
+### SUPERADMIN inicial
+
+La aplicación puede crear el primer SUPERADMIN al arrancar mediante variables de entorno:
+
+| Variable | Uso |
+|----------|-----|
+| `SUPERADMIN_NAME` | Nombre visible |
+| `SUPERADMIN_EMAIL` | Correo único |
+| `SUPERADMIN_PASSWORD` | Contraseña con la misma política del registro |
+
+Reglas del arranque:
+
+- Si las tres variables están vacías, no se crea nada.
+- Si solo se define una o dos, la aplicación falla para evitar configuraciones a medias.
+- Si ya existe un SUPERADMIN activo, no se crea otro.
+- El correo debe ser único y la contraseña debe tener entre 8 y 72 caracteres, con letra y número.
+- La contraseña se guarda con BCrypt.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/src/main/java/utez/taskpilot/controller/ProfileController.java` | `GET` y `PUT /api/v1/profile` |
+| `TaskPilot/src/main/java/utez/taskpilot/service/ProfileService.java` | Consulta y actualización del nombre |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/UpdateProfileRequest.java` | Validación del nombre |
+| `TaskPilot/src/main/java/utez/taskpilot/service/SuperAdminService.java` | Creación segura del SUPERADMIN inicial |
+| `TaskPilot/src/main/java/utez/taskpilot/config/SuperAdminInitializer.java` | Ejecución al arrancar la aplicación |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/User.java` | Operaciones `rename`, `changeEmail` y `changeRole` |
+| `TaskPilot/src/main/java/utez/taskpilot/repository/UserRepository.java` | Listado ordenado y conteos por rol |
+| `TaskPilot/src/main/resources/application.properties` | Variables `app.superadmin.*` |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/ProfileControllerTest.java` | Pruebas de perfil |
+| `TaskPilot/src/test/java/utez/taskpilot/service/SuperAdminServiceTest.java` | Pruebas del bootstrap |
+
+## Commit 12 — Administración de usuarios en la API
+
+### Endpoints
+
+```http
+GET   /api/v1/admin/users
+GET   /api/v1/admin/users/{id}
+PUT   /api/v1/admin/users/{id}
+PATCH /api/v1/admin/users/{id}/status
+PATCH /api/v1/admin/users/{id}/role
+```
+
+### Reglas de autorización
+
+- `ADMIN` y `SUPERADMIN` pueden listar y consultar cuentas.
+- `ADMIN` puede activar o desactivar cuentas que no sean SUPERADMIN.
+- Solo `SUPERADMIN` puede editar nombre/correo y asignar roles.
+- Un `ADMIN` no puede modificar cuentas SUPERADMIN.
+- No se puede deshabilitar ni quitar el rol al último SUPERADMIN activo.
+- Un usuario deshabilitado pierde acceso inmediatamente porque el filtro JWT recarga la cuenta.
+- El correo se normaliza a minúsculas y sigue siendo único.
+
+### Códigos de error nuevos
+
+| Código | HTTP | Situación |
+|--------|------|-----------|
+| `USER_NOT_FOUND` | `404` | La cuenta solicitada no existe |
+| `LAST_SUPERADMIN` | `409` | Se intenta dejar el sistema sin SUPERADMIN activo |
+| `FORBIDDEN_OPERATION` | `403` | Un ADMIN intenta modificar una cuenta SUPERADMIN |
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/src/main/java/utez/taskpilot/controller/AdminUserController.java` | Endpoints administrativos |
+| `TaskPilot/src/main/java/utez/taskpilot/service/AdminUserService.java` | Reglas de edición, estado y roles |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/AdminUpdateUserRequest.java` | Nombre y correo validados |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/UpdateUserStatusRequest.java` | Estado requerido |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/AssignRoleRequest.java` | Rol requerido |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/UserNotFoundException.java` | Cuenta inexistente |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/LastSuperAdminException.java` | Protección del último SUPERADMIN |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/ForbiddenOperationException.java` | Operación no permitida entre roles |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/ApiExceptionHandler.java` | Respuestas `404`, `409` y `403` |
+| `TaskPilot/src/main/java/utez/taskpilot/config/SecurityConfig.java` | `/api/v1/admin/**` para ADMIN y SUPERADMIN |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/AdminUserControllerTest.java` | Pruebas de autorización y reglas |
+
+## Commit 13 — Pantallas de perfil y administración de usuarios
+
+### Rutas del frontend
+
+| Ruta | Acceso | Pantalla |
+|------|--------|----------|
+| `/perfil` | Autenticado | Perfil editable |
+| `/admin/usuarios` | ADMIN o SUPERADMIN | Registro de cuentas |
+
+Un `USER` que intente abrir `/admin/usuarios` es redirigido al catálogo de roles. La barra superior muestra las secciones disponibles según el rol.
+
+### Comportamiento
+
+- El perfil muestra nombre, correo, rol, estado, alta y alcance del rol.
+- El nombre se puede actualizar y el cambio se refleja de inmediato en la barra superior.
+- El correo y el rol se muestran como solo lectura.
+- El registro de usuarios incluye búsqueda por nombre/correo y filtro por rol.
+- Se muestran métricas de cuentas totales, activas, ADMIN y SUPERADMIN.
+- `SUPERADMIN` puede editar nombre y correo desde un panel en línea.
+- `SUPERADMIN` puede cambiar el rol con una lista desplegable y confirmación.
+- `ADMIN` puede activar o desactivar cuentas, pero no editar datos ni asignar roles.
+- La propia cuenta no se puede desactivar desde la interfaz.
+- Los errores de la API se muestran en el panel y un `401` cierra la sesión.
+- Los estados de carga, error, vacío y sin coincidencias están cubiertos.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilotFront/src/pages/ProfilePage.tsx` | Credencial y formulario de perfil |
+| `TaskPilotFront/src/pages/AdminUsersPage.tsx` | Registro, filtros, edición y acciones |
+| `TaskPilotFront/src/services/profile.ts` | Consulta y actualización del perfil |
+| `TaskPilotFront/src/services/users.ts` | Listado y acciones administrativas |
+| `TaskPilotFront/src/context/auth-context.ts` | `updateUser` en el contexto |
+| `TaskPilotFront/src/context/AuthContext.tsx` | Actualización de la sesión guardada |
+| `TaskPilotFront/src/components/TopBar.tsx` | Navegación por rol |
+| `TaskPilotFront/src/App.tsx` | Rutas `/perfil` y `/admin/usuarios` con protección |
+| `TaskPilotFront/src/App.css` | Estilos de credencial, registro, tabla y responsive |
+| `.env.example` | Variables del SUPERADMIN inicial |
+
+### Verificación
+
+- **43 pruebas backend ejecutadas, 0 fallos, 0 errores.**
+- `npm.cmd run lint` sin errores.
+- `npm.cmd run build` con salida de producción correcta.
+- Flujo real contra MySQL local:
+  - el arranque creó el SUPERADMIN configurado;
+  - login del SUPERADMIN y `/auth/me` correctos;
+  - `GET /profile` y `PUT /profile` actualizaron el nombre;
+  - un `USER` recibió `403` en `/admin/users`;
+  - el SUPERADMIN listó cuentas, editó nombre/correo y asignó `ADMIN`;
+  - el nuevo ADMIN pudo listar cuentas;
+  - el ADMIN recibió `403` al intentar asignar roles y al intentar desactivar al SUPERADMIN;
+  - deshabilitar o quitar el rol al último SUPERADMIN respondió `409 LAST_SUPERADMIN`;
+  - un nombre inválido en el perfil respondió `400`;
+  - las cuentas de prueba se eliminaron al terminar.
+
+La interacción visual del navegador sigue pendiente de una prueba manual o de incorporar Playwright en un corte posterior.
+
 ## Estado actual y siguientes pasos
 
-El proyecto ya tiene tres cortes funcionales de extremo a extremo:
+El proyecto ya tiene cinco cortes funcionales de extremo a extremo:
 
 - Catálogo de roles: base de datos, API y pantalla.
 - Registro de usuarios: entidad, endpoint con BCrypt, validación y pantalla.
 - Autenticación: login, JWT, perfil autenticado, rutas protegidas y logout.
+- Perfil: consulta y edición del nombre con sesión persistente.
+- Administración: SUPERADMIN inicial, listado, edición, estado y roles.
 
-El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless.
+El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless. Ya existe autorización por rol en el backend y el sistema impide quedarse sin SUPERADMIN activo.
 
 Siguiente secuencia recomendada:
 
-1. Crear el usuario `SUPERADMIN` inicial de forma segura.
-2. Implementar perfil editable (`GET/PUT /api/v1/profile` o equivalente).
-3. Administración de usuarios: listar, consultar, editar, activar/desactivar y asignar rol.
-4. Aplicar autorización por rol en backend con `@PreAuthorize` y pruebas.
-5. Implementar CRUD de tareas y categorías.
-6. Implementar metas y su relación con tareas.
-7. Dashboard, reportes e historial.
+1. CRUD de tareas con propiedad por usuario.
+2. CRUD de categorías personales y catálogo global.
+3. CRUD de metas y relación con tareas.
+4. Dashboard y “Mi día”.
+5. Reportes diario, semanal y mensual.
+6. Historial, calendario y estadísticas.
+7. Pruebas E2E con Playwright.
 8. Docker, Nginx, Jenkins, Terraform y despliegue en EC2.
