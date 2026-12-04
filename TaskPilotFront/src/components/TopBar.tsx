@@ -46,6 +46,9 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
             <AppLink className={navClass('/historial')} to="/historial">
               Historial
             </AppLink>
+            <AppLink className={navClass('/calendario')} to="/calendario">
+              Calendario
+            </AppLink>
             <AppLink className={navClass('/perfil')} to="/perfil">
               Perfil
             </AppLink>

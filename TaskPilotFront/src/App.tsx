@@ -3,6 +3,7 @@ import './App.css'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth-context'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { GoalsPage } from './pages/GoalsPage'
@@ -87,6 +88,10 @@ function AppRoutes() {
 
   if (path === '/categorias') {
     return <CategoriesPage />
+  }
+
+  if (path === '/calendario') {
+    return <CalendarPage />
   }
 
   if (path === '/metas') {
