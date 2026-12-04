@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import utez.taskpilot.dto.ApiErrorResponse;
 import utez.taskpilot.exception.AccountDisabledException;
@@ -78,6 +79,27 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleForbiddenOperation(ForbiddenOperationException exception) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                 ApiErrorResponse.of("FORBIDDEN_OPERATION", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(TaskNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleTaskNotFound(TaskNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiErrorResponse.of("TASK_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(InvalidDateRangeException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidDateRange(InvalidDateRangeException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_DATE_RANGE", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_REQUEST", "El valor de un parámetro no es válido.")
         );
     }
 
