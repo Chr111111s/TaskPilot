@@ -28,6 +28,9 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
       <div className="topbar-actions">
         {user && (
           <nav className="topbar-nav" aria-label="Secciones">
+            <AppLink className={navClass('/tareas')} to="/tareas">
+              Tareas
+            </AppLink>
             <AppLink className={navClass('/')} to="/">
               Roles
             </AppLink>
