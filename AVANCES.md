@@ -29,6 +29,8 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 21 | `feat: permitir a SUPERADMIN crear cuentas desde la administración` | Alta administrativa, UI y pruebas por rol | Completado |
 | 22 | `feat: exponer health check y documentación OpenAPI` | Actuator health, Swagger/OpenAPI y pruebas públicas | Completado |
 | 23 | `test: agregar pruebas E2E con Playwright` | Smoke tests de login, navegación y protección de rutas | Completado |
+| 24 | `feat: agregar calendario mensual de tareas` | API mensual por usuario y vista React seleccionable por día | Completado |
+| 25 | `feat: agregar manifest, service worker e indicador offline PWA` | Instalación PWA, caché estática y estado offline visible | Completado |
 
 ## Flujo de ramas
 
@@ -50,18 +52,19 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - Categorías personales y catálogo global con reglas de propiedad; las globales se desactivan sin borrado físico.
 - Metas diarias, semanales y mensuales con estados, fechas, asociación de tareas y progreso derivado.
 - Dashboard, reportes diarios/semanales/mensuales e historial paginado y filtrable.
-- Navegación React para Inicio, Tareas, Categorías, Metas, Reportes, Historial, Perfil y Usuarios; Roles conserva ruta secundaria.
+- Navegación React para Inicio, Tareas, Categorías, Metas, Reportes, Historial, Calendario, Perfil y Usuarios; Roles conserva ruta secundaria.
 - Cambio de contraseña desde el perfil con BCrypt y validaciones de longitud/patrones.
 - Creación administrativa de usuarios por SUPERADMIN con rol inicial.
 - OpenAPI/Swagger UI y endpoint público `/actuator/health`.
 - Pruebas E2E con Playwright para login, navegación autenticada y protección de rutas administrativas.
+- Calendario mensual por fecha límite y PWA con manifest, service worker e indicador offline.
 
 ### Verificaciones
 
-- Backend: 96 pruebas integradas/inventadas según suite actual, todas sin fallos.
+- Backend: 98 pruebas integradas/inventadas según suite actual, todas sin fallos.
 - Frontend: `npm.cmd run lint` pasa.
 - Frontend: `npm.cmd run build` pasa.
-- Frontend E2E: `npm.cmd run test:e2e` pasa con 2 pruebas Chromium.
+- Frontend E2E: `npm.cmd run test:e2e` pasa con 3 pruebas Chromium.
 
 ### Fuera de alcance explícito
 
