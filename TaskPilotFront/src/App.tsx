@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RolesPage } from './pages/RolesPage'
+import { TasksPage } from './pages/TasksPage'
 import { navigate } from './utils/navigation'
 
 function getPath() {
@@ -73,6 +74,10 @@ function AppRoutes() {
 
   if (path === '/perfil') {
     return <ProfilePage />
+  }
+
+  if (path === '/tareas') {
+    return <TasksPage />
   }
 
   if (path === '/admin/usuarios') {
