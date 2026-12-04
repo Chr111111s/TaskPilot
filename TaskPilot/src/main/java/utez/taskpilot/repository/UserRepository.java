@@ -9,6 +9,10 @@ import utez.taskpilot.entity.User;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    @Override
+    @EntityGraph(attributePaths = "role")
+    Optional<User> findById(Long id);
+
     @EntityGraph(attributePaths = "role")
     Optional<User> findByEmail(String email);
 

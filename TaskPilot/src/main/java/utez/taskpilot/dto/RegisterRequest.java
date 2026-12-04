@@ -23,4 +23,9 @@ public record RegisterRequest(
         )
         String password
 ) {
+
+    public RegisterRequest {
+        name = name == null ? null : name.trim();
+        email = email == null ? null : email.trim();
+    }
 }

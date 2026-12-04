@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import utez.taskpilot.dto.ApiErrorResponse;
+import utez.taskpilot.exception.AccountDisabledException;
+import utez.taskpilot.exception.InvalidCredentialsException;
+import utez.taskpilot.exception.UnauthorizedException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -33,6 +36,27 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleEmailAlreadyRegistered(EmailAlreadyRegisteredException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
                 ApiErrorResponse.of("EMAIL_ALREADY_REGISTERED", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidCredentials(InvalidCredentialsException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                ApiErrorResponse.of("INVALID_CREDENTIALS", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(AccountDisabledException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccountDisabled(AccountDisabledException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                ApiErrorResponse.of("ACCOUNT_DISABLED", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnauthorized(UnauthorizedException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                ApiErrorResponse.of("UNAUTHORIZED", exception.getMessage())
         );
     }
 
