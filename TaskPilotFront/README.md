@@ -33,7 +33,7 @@ npm.cmd run build
 npm.cmd run test:e2e
 ```
 
-La suite Playwright incluye smoke tests de login, navegación autenticada y protección de rutas administrativas.
+La suite Playwright incluye login, PWA/offline, navegación autenticada y recorrido de tareas, categorías, metas, reportes, historial y calendario.
 
 La aplicación incluye manifest, icono, service worker de recursos estáticos y banner de conectividad offline.
 
