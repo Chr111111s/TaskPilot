@@ -14,6 +14,8 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 6 | `feat: crear entidad de usuarios` | Tabla `users`, entidad, repositorio y pruebas de persistencia | Completado |
 | 7 | `feat: agregar registro de usuarios en la API` | `POST /api/v1/auth/register`, validación y BCrypt | Completado |
 | 8 | `feat: crear pantalla de registro en el frontend` | Formulario React conectado a la API y estado de éxito | Completado |
+| 9 | `feat: implementar autenticación JWT en la API` | Login, `/auth/me`, filtro JWT y protección de endpoints | Completado |
+| 10 | `feat: crear inicio de sesión y sesión en el frontend` | Login, contexto de sesión, rutas protegidas y logout | Completado |
 
 ## Flujo de ramas
 
@@ -22,6 +24,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `feature/roles`: rama de trabajo del catálogo de roles, creada a partir de `develop`.
 - `feature/roles-frontend`: rama de la API y la pantalla de roles, creada a partir de `develop` después del merge del primer PR.
 - `feature/user-registration`: rama del registro de usuarios, creada a partir de `develop` después del merge del segundo PR.
+- `feature/auth-jwt`: rama de autenticación JWT, creada a partir de `develop` después del merge del registro.
 - `test` y `prod`: se crearán al configurar los ambientes de despliegue.
 
 ## Commit 1 — Documentación base
@@ -515,20 +518,178 @@ También se probó el flujo completo desde el navegador:
 
 El usuario de prueba se eliminó de MySQL después de la verificación.
 
+## Commit 9 — Autenticación JWT en la API
+
+### Endpoints
+
+```http
+POST /api/v1/auth/login
+GET  /api/v1/auth/me
+```
+
+Solicitud de login:
+
+```json
+{
+  "email": "ana@example.com",
+  "password": "Clave1234"
+}
+```
+
+Respuesta `200 OK`:
+
+```json
+{
+  "token": "<jwt>",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "user": {
+    "id": 1,
+    "name": "Ana Pérez",
+    "email": "ana@example.com",
+    "role": "USER",
+    "enabled": true,
+    "createdAt": "2026-12-03T21:46:04.999545600Z"
+  }
+}
+```
+
+`GET /api/v1/auth/me` devuelve el mismo objeto `user` y requiere la cabecera:
+
+```http
+Authorization: Bearer <jwt>
+```
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/pom.xml` | Starter de Spring Security, JJWT y `spring-security-test` |
+| `TaskPilot/src/main/resources/application.properties` | Secreto, emisor, expiración y orígenes CORS por variables de entorno |
+| `TaskPilot/src/test/resources/application.properties` | Secreto JWT exclusivo de pruebas |
+| `TaskPilot/src/main/java/utez/taskpilot/config/SecurityConfig.java` | Cadena stateless, rutas públicas, CORS y manejadores 401/403 |
+| `TaskPilot/src/main/java/utez/taskpilot/security/JwtService.java` | Emisión y validación de tokens HS256 |
+| `TaskPilot/src/main/java/utez/taskpilot/security/JwtAuthenticationFilter.java` | Autenticación por `Bearer` y verificación del usuario vigente |
+| `TaskPilot/src/main/java/utez/taskpilot/security/RestAuthenticationEntryPoint.java` | Respuesta JSON para solicitudes sin sesión |
+| `TaskPilot/src/main/java/utez/taskpilot/security/RestAccessDeniedHandler.java` | Respuesta JSON para permisos insuficientes |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/LoginRequest.java` | DTO validado del login |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/LoginResponse.java` | Token, tipo, expiración y usuario |
+| `TaskPilot/src/main/java/utez/taskpilot/service/AuthService.java` | Login con BCrypt y consulta del usuario autenticado |
+| `TaskPilot/src/main/java/utez/taskpilot/controller/AuthController.java` | `POST /auth/login` y `GET /auth/me` |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/ApiExceptionHandler.java` | Errores de credenciales, cuenta deshabilitada y sesión inválida |
+| `TaskPilot/src/main/java/utez/taskpilot/repository/UserRepository.java` | Carga del rol también en `findById` |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/User.java` | Operaciones `activate()` y `deactivate()` |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/AuthControllerTest.java` | Pruebas de login, perfil y tokens inválidos/expirados |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/RoleControllerTest.java` | Catálogo con token y rechazo sin token |
+
+### Reglas aplicadas
+
+- El registro y el login son públicos; el resto de `/api/v1/**` requiere token.
+- El login normaliza el correo y verifica la contraseña con BCrypt.
+- Credenciales incorrectas responden `401` con código `INVALID_CREDENTIALS`.
+- Una cuenta deshabilitada responde `403` con código `ACCOUNT_DISABLED`.
+- El token incluye `sub` (id), `email`, `role`, emisor, emisión y expiración.
+- El filtro vuelve a consultar al usuario y su rol en cada solicitud protegida.
+- Un token inválido, expirado o de una cuenta deshabilitada responde `401`.
+- Las respuestas de seguridad mantienen el contrato `{ code, message, fieldErrors }`.
+- El secreto JWT se toma de `JWT_SECRET`; la aplicación no arranca sin él.
+- CORS queda restringido a `CORS_ALLOWED_ORIGINS`.
+- El logout es del lado del cliente: se elimina el token guardado. Al ser JWT stateless, no existe lista de revocación en servidor.
+
+### Variables de entorno nuevas
+
+| Variable | Uso |
+|----------|-----|
+| `JWT_SECRET` | Clave de firma, mínimo 32 caracteres |
+| `JWT_ISSUER` | Emisor del token, por defecto `taskpilot-api` |
+| `JWT_EXPIRATION_MINUTES` | Vigencia en minutos, por defecto `60` |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos, separados por coma |
+
+Se agregó `.env.example` con nombres de variables, sin secretos reales.
+
+### Verificación
+
+- **22 pruebas ejecutadas, 0 fallos, 0 errores**.
+- Flujo real contra MySQL local:
+  - registro `201` con rol `USER`;
+  - login `200` con `tokenType=Bearer` y `expiresIn=3600`;
+  - `/auth/me` `200` con el usuario autenticado;
+  - `/roles` `200` con token y `401` sin token;
+  - token inválido `401`;
+  - contraseña incorrecta `401`;
+  - cuenta deshabilitada `403` con `ACCOUNT_DISABLED`.
+- El usuario de prueba se eliminó de MySQL al terminar.
+
+## Commit 10 — Inicio de sesión y sesión protegida en el frontend
+
+### Rutas
+
+| Ruta | Acceso | Pantalla |
+|------|--------|----------|
+| `/login` | Público | Inicio de sesión |
+| `/registro` | Público | Registro de usuarios |
+| `/` | Autenticado | Catálogo de roles |
+
+Si no hay sesión, cualquier ruta privada redirige a `/login`. Si hay sesión y se visita `/login` o `/registro`, se redirige al catálogo.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilotFront/src/services/api.ts` | URL base, error tipado, cabeceras y lectura de errores |
+| `TaskPilotFront/src/services/auth.ts` | Login, perfil autenticado y registro |
+| `TaskPilotFront/src/services/session.ts` | Lectura, escritura y limpieza del token en `localStorage` |
+| `TaskPilotFront/src/context/auth-context.ts` | Contexto y hook `useAuth` |
+| `TaskPilotFront/src/context/AuthContext.tsx` | Validación de sesión, login, logout y refresco del usuario |
+| `TaskPilotFront/src/pages/LoginPage.tsx` | Formulario de acceso con validación y errores |
+| `TaskPilotFront/src/utils/navigation.ts` | Navegación interna compartida |
+| `TaskPilotFront/src/App.tsx` | Rutas protegidas, redirecciones y estado de validación |
+| `TaskPilotFront/src/components/TopBar.tsx` | Usuario, rol y botón de salir |
+| `TaskPilotFront/src/pages/RolesPage.tsx` | Consulta autenticada y cierre de sesión ante `401` |
+| `TaskPilotFront/src/pages/RegisterPage.tsx` | Enlaces al login y mensaje de éxito actualizado |
+| `TaskPilotFront/src/services/roles.ts` | Envío de `Authorization` y manejo de errores de la API |
+| `TaskPilotFront/src/types/user.ts` | Validador de usuario reutilizable |
+| `TaskPilotFront/src/App.css` | Estilos de login, sesión en la barra y pantalla de validación |
+
+### Comportamiento
+
+- El token y el usuario se guardan bajo la clave `taskpilot.session`.
+- Al recargar, la aplicación valida el token contra `/auth/me`.
+- Un `401` en `/auth/me` limpia la sesión y devuelve al login.
+- Si la API está temporalmente caída, se conserva la sesión guardada.
+- Todas las solicitudes protegidas envían `Authorization: Bearer <token>`.
+- Un `401` al consultar roles cierra la sesión automáticamente.
+- El botón `Salir` elimina el token y el estado de autenticación.
+- La barra superior muestra nombre, rol y correo del usuario.
+- El registro exitoso ahora enlaza directamente al login.
+
+### Verificación
+
+```powershell
+cd TaskPilotFront
+npm.cmd run lint
+npm.cmd run build
+```
+
+Resultado: lint sin errores y build de producción correcto. El servidor de Vite se levantó y el proxy `/api` respondió `401` en `/api/v1/roles` sin token, como se esperaba. La verificación funcional del backend se hizo por HTTP contra MySQL real; la interacción visual del navegador queda pendiente de una prueba manual o de incorporar Playwright en un corte posterior.
+
 ## Estado actual y siguientes pasos
 
-El proyecto ya tiene dos cortes funcionales de extremo a extremo:
+El proyecto ya tiene tres cortes funcionales de extremo a extremo:
 
 - Catálogo de roles: base de datos, API y pantalla.
 - Registro de usuarios: entidad, endpoint con BCrypt, validación y pantalla.
+- Autenticación: login, JWT, perfil autenticado, rutas protegidas y logout.
 
-El registro público sigue abierto y asigna siempre `USER`. Todavía no existe inicio de sesión ni token JWT, por lo que las cuentas creadas aún no pueden autenticarse.
+El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless.
 
 Siguiente secuencia recomendada:
 
-1. Implementar `POST /api/v1/auth/login` con verificación BCrypt.
-2. Emitir y validar JWT.
-3. Configurar Spring Security y proteger `/api/v1/roles`.
-4. Implementar `GET /api/v1/auth/me` y el cierre de sesión en el frontend.
-5. Crear el usuario `SUPERADMIN` inicial de forma segura.
-6. Implementar perfil y administración de usuarios.
+1. Crear el usuario `SUPERADMIN` inicial de forma segura.
+2. Implementar perfil editable (`GET/PUT /api/v1/profile` o equivalente).
+3. Administración de usuarios: listar, consultar, editar, activar/desactivar y asignar rol.
+4. Aplicar autorización por rol en backend con `@PreAuthorize` y pruebas.
+5. Implementar CRUD de tareas y categorías.
+6. Implementar metas y su relación con tareas.
+7. Dashboard, reportes e historial.
+8. Docker, Nginx, Jenkins, Terraform y despliegue en EC2.
