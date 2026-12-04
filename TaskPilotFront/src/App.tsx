@@ -4,9 +4,13 @@ import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth-context'
 import { AdminUsersPage } from './pages/AdminUsersPage'
 import { CategoriesPage } from './pages/CategoriesPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { GoalsPage } from './pages/GoalsPage'
+import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { RolesPage } from './pages/RolesPage'
 import { TasksPage } from './pages/TasksPage'
 import { navigate } from './utils/navigation'
@@ -85,6 +89,22 @@ function AppRoutes() {
     return <CategoriesPage />
   }
 
+  if (path === '/metas') {
+    return <GoalsPage />
+  }
+
+  if (path === '/reportes') {
+    return <ReportsPage />
+  }
+
+  if (path === '/historial') {
+    return <HistoryPage />
+  }
+
+  if (path === '/roles') {
+    return <RolesPage />
+  }
+
   if (path === '/admin/usuarios') {
     if (user?.role === 'USER') {
       return <RolesPage />
@@ -93,7 +113,7 @@ function AppRoutes() {
     return <AdminUsersPage />
   }
 
-  return <RolesPage />
+  return <DashboardPage />
 }
 
 function App() {
