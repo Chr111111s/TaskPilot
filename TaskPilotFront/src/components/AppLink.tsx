@@ -1,4 +1,5 @@
 import type { AnchorHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { navigate } from '../utils/navigation'
 
 interface AppLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   to: string
@@ -21,8 +22,7 @@ export function AppLink({ to, onClick, children, ...rest }: AppLinkProps) {
     }
 
     event.preventDefault()
-    window.history.pushState({}, '', to)
-    window.dispatchEvent(new PopStateEvent('popstate'))
+    navigate(to)
   }
 
   return (

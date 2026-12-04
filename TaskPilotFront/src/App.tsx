@@ -1,14 +1,33 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { AuthProvider } from './context/AuthContext'
+import { useAuth } from './context/auth-context'
+import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RolesPage } from './pages/RolesPage'
+import { navigate } from './utils/navigation'
 
 function getPath() {
   return window.location.pathname.replace(/\/+$/, '') || '/'
 }
 
-function App() {
+function SessionSplash() {
+  return (
+    <div className="app-shell">
+      <main className="session-splash" aria-live="polite">
+        <div className="session-splash__inner">
+          <p className="eyebrow">TaskPilot / Sesión</p>
+          <h1>Validando acceso</h1>
+          <p>Estamos comprobando tu token con la API.</p>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function AppRoutes() {
   const [path, setPath] = useState(getPath)
+  const { status } = useAuth()
 
   useEffect(() => {
     const handleNavigation = () => setPath(getPath())
@@ -16,7 +35,44 @@ function App() {
     return () => window.removeEventListener('popstate', handleNavigation)
   }, [])
 
-  return path === '/registro' ? <RegisterPage /> : <RolesPage />
+  useEffect(() => {
+    if (status === 'loading') {
+      return
+    }
+
+    const isPublicPath = path === '/login' || path === '/registro'
+
+    if (status === 'anonymous' && !isPublicPath) {
+      navigate('/login', { replace: true })
+      return
+    }
+
+    if (status === 'authenticated' && isPublicPath) {
+      navigate('/', { replace: true })
+    }
+  }, [path, status])
+
+  if (status === 'loading') {
+    return <SessionSplash />
+  }
+
+  if (path === '/registro') {
+    return <RegisterPage />
+  }
+
+  if (path === '/login' || status === 'anonymous') {
+    return <LoginPage />
+  }
+
+  return <RolesPage />
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  )
 }
 
 export default App

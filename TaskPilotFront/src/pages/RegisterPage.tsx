@@ -123,8 +123,8 @@ export function RegisterPage() {
     <div className="app-shell">
       <TopBar
         action={
-          <AppLink className="topbar-link" to="/">
-            Ver roles
+          <AppLink className="topbar-link" to="/login">
+            Iniciar sesión
           </AppLink>
         }
         statusState="success"
@@ -185,7 +185,7 @@ export function RegisterPage() {
               <h2>Cuenta creada</h2>
               <p>
                 Tu cuenta quedó registrada con el rol <strong>{createdUser.role}</strong>. Ya puedes
-                volver al catálogo mientras habilitamos el inicio de sesión.
+                iniciar sesión con tu correo y contraseña.
               </p>
 
               <dl className="success-data">
@@ -203,12 +203,12 @@ export function RegisterPage() {
                 </div>
               </dl>
 
-              <AppLink className="submit-button submit-button--link" to="/">
-                Volver al catálogo
+              <AppLink className="submit-button submit-button--link" to="/login">
+                Iniciar sesión
               </AppLink>
 
               <p className="register-success__note">
-                El inicio de sesión se habilitará en el siguiente corte del proyecto.
+                Tu sesión se mantiene en este navegador hasta que cierres sesión.
               </p>
             </div>
           ) : (
@@ -338,6 +338,10 @@ export function RegisterPage() {
                   <span aria-hidden="true">{isSubmitting ? '··' : '→'}</span>
                 </button>
               </form>
+
+              <p className="auth-switch">
+                ¿Ya tienes cuenta? <AppLink to="/login">Iniciar sesión</AppLink>
+              </p>
             </>
           )}
         </section>
@@ -345,7 +349,7 @@ export function RegisterPage() {
 
       <footer className="page-footer">
         <span>TaskPilot Personal</span>
-        <span>{createdUser ? 'Cuenta registrada · rol USER' : 'Registro público · nivel 01'}</span>
+        <span>{createdUser ? 'Cuenta registrada · inicia sesión' : 'Registro público · nivel 01'}</span>
       </footer>
     </div>
   )

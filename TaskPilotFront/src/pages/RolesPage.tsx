@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AppLink } from '../components/AppLink'
 import { RoleCard } from '../components/RoleCard'
 import { TopBar } from '../components/TopBar'
+import { useAuth } from '../context/auth-context'
+import { ApiRequestError } from '../services/auth'
 import { fetchRoles } from '../services/roles'
 import type { Role } from '../types/role'
 
 type LoadState = 'loading' | 'success' | 'error'
 
 export function RolesPage() {
+  const { user, token, logout } = useAuth()
   const [roles, setRoles] = useState<Role[]>([])
   const [state, setState] = useState<LoadState>('loading')
   const [errorMessage, setErrorMessage] = useState('')
@@ -24,9 +26,13 @@ export function RolesPage() {
   }, [])
 
   useEffect(() => {
+    if (!token) {
+      return
+    }
+
     const controller = new AbortController()
 
-    fetchRoles(controller.signal)
+    fetchRoles(token, controller.signal)
       .then((data) => {
         setRoles(data)
         setState('success')
@@ -36,12 +42,17 @@ export function RolesPage() {
           return
         }
 
+        if (error instanceof ApiRequestError && error.status === 401) {
+          logout()
+          return
+        }
+
         setErrorMessage(error instanceof Error ? error.message : 'Ocurrió un error inesperado.')
         setState('error')
       })
 
     return () => controller.abort()
-  }, [requestId])
+  }, [logout, requestId, token])
 
   const isLoading = state === 'loading'
   const isError = state === 'error'
@@ -50,11 +61,8 @@ export function RolesPage() {
   return (
     <div className="app-shell">
       <TopBar
-        action={
-          <AppLink className="topbar-link" to="/registro">
-            Crear cuenta
-          </AppLink>
-        }
+        user={user}
+        onLogout={logout}
         statusState={state}
         statusLabel={isLoading ? 'Conectando' : isError ? 'API sin respuesta' : 'API en línea'}
         endpoint="GET /api/v1/roles"
@@ -79,8 +87,8 @@ export function RolesPage() {
               <dd>{isLoading ? '—' : roles.length.toString().padStart(2, '0')}</dd>
             </div>
             <div>
-              <dt>Fuente</dt>
-              <dd>API v1</dd>
+              <dt>Sesión</dt>
+              <dd>{user?.role ?? '—'}</dd>
             </div>
             <div>
               <dt>Estado</dt>
@@ -168,7 +176,7 @@ export function RolesPage() {
         <span>
           {isLoading
             ? 'Consultando API…'
-            : `${roles.length} roles · ${isError ? 'sin conexión' : 'datos en vivo'}`}
+            : `${roles.length} roles · ${isError ? 'sin conexión' : `sesión ${user?.role ?? '—'}`}`}
         </span>
       </footer>
     </div>
