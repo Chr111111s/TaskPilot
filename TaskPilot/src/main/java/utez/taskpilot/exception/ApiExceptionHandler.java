@@ -96,6 +96,20 @@ public class ApiExceptionHandler {
         );
     }
 
+    @ExceptionHandler(GoalNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleGoalNotFound(GoalNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiErrorResponse.of("GOAL_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(InvalidGoalDatesException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidGoalDates(InvalidGoalDatesException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_GOAL_DATES", exception.getMessage())
+        );
+    }
+
     @ExceptionHandler(DuplicateCategoryException.class)
     public ResponseEntity<ApiErrorResponse> handleDuplicateCategory(DuplicateCategoryException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(
