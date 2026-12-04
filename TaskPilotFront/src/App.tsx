@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth-context'
+import { AdminUsersPage } from './pages/AdminUsersPage'
 import { LoginPage } from './pages/LoginPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RolesPage } from './pages/RolesPage'
 import { navigate } from './utils/navigation'
@@ -27,7 +29,7 @@ function SessionSplash() {
 
 function AppRoutes() {
   const [path, setPath] = useState(getPath)
-  const { status } = useAuth()
+  const { status, user } = useAuth()
 
   useEffect(() => {
     const handleNavigation = () => setPath(getPath())
@@ -49,8 +51,13 @@ function AppRoutes() {
 
     if (status === 'authenticated' && isPublicPath) {
       navigate('/', { replace: true })
+      return
     }
-  }, [path, status])
+
+    if (status === 'authenticated' && path.startsWith('/admin') && user?.role === 'USER') {
+      navigate('/', { replace: true })
+    }
+  }, [path, status, user])
 
   if (status === 'loading') {
     return <SessionSplash />
@@ -62,6 +69,18 @@ function AppRoutes() {
 
   if (path === '/login' || status === 'anonymous') {
     return <LoginPage />
+  }
+
+  if (path === '/perfil') {
+    return <ProfilePage />
+  }
+
+  if (path === '/admin/usuarios') {
+    if (user?.role === 'USER') {
+      return <RolesPage />
+    }
+
+    return <AdminUsersPage />
   }
 
   return <RolesPage />

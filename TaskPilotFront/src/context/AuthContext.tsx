@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiRequestError, fetchCurrentUser, loginUser, type LoginInput } from '../services/auth'
 import { clearSession, readSession, writeSession } from '../services/session'
+import type { User } from '../types/user'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -78,6 +79,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(nextSession)
   }, [token])
 
+  const updateUser = useCallback((user: User) => {
+    setSession((current) => {
+      if (!current) {
+        return current
+      }
+
+      const nextSession = { token: current.token, user }
+      writeSession(nextSession)
+      return nextSession
+    })
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
@@ -86,8 +99,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refreshUser,
+      updateUser,
     }),
-    [session, token, status, login, logout, refreshUser],
+    [session, token, status, login, logout, refreshUser, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
