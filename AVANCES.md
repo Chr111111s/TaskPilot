@@ -31,6 +31,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 23 | `test: agregar pruebas E2E con Playwright` | Smoke tests de login, navegación y protección de rutas | Completado |
 | 24 | `feat: agregar calendario mensual de tareas` | API mensual por usuario y vista React seleccionable por día | Completado |
 | 25 | `feat: agregar manifest, service worker e indicador offline PWA` | Instalación PWA, caché estática y estado offline visible | Completado |
+| 26 | `test: ampliar pruebas frontend de módulos funcionales` | Recorrido E2E de tareas, categorías, metas, reportes, historial y calendario | Completado |
 
 ## Flujo de ramas
 
@@ -64,7 +65,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - Backend: 98 pruebas integradas/inventadas según suite actual, todas sin fallos.
 - Frontend: `npm.cmd run lint` pasa.
 - Frontend: `npm.cmd run build` pasa.
-- Frontend E2E: `npm.cmd run test:e2e` pasa con 3 pruebas Chromium.
+- Frontend E2E: `npm.cmd run test:e2e` pasa con 4 pruebas Chromium: login, PWA/offline, recorrido funcional y navegación protegida.
 
 ### Fuera de alcance explícito
 

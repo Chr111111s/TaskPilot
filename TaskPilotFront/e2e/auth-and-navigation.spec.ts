@@ -50,6 +50,60 @@ async function mockApi(page: import('@playwright/test').Page) {
       return
     }
 
+    if (url.pathname === '/api/v1/reports/daily') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ date: '2026-12-04', scheduled: 0, completed: 0, pending: 0, overdue: 0, completionRate: 0, goals: [] }),
+      })
+      return
+    }
+
+    if (url.pathname === '/api/v1/reports/weekly') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ startDate: '2026-11-30', endDate: '2026-12-06', completed: 0, pending: 0, overdue: 0, completionRate: 0, days: [], goals: [] }),
+      })
+      return
+    }
+
+    if (url.pathname === '/api/v1/reports/monthly') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ startDate: '2026-12-01', endDate: '2026-12-31', created: 0, completed: 0, pending: 0, overdue: 0, completionRate: 0, days: [], categories: [], goals: [] }),
+      })
+      return
+    }
+
+    if (url.pathname === '/api/v1/history') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+      })
+      return
+    }
+
+    if (url.pathname === '/api/v1/tasks') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+      })
+      return
+    }
+
+    if (url.pathname === '/api/v1/calendar') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ month: '2026-12', from: '2026-12-01', to: '2026-12-31', taskCount: 0, days: Array.from({ length: 31 }, (_, index) => ({ date: `2026-12-${String(index + 1).padStart(2, '0')}`, taskCount: 0, tasks: [] })) }),
+      })
+      return
+    }
+
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
 }
@@ -69,10 +123,10 @@ test('public login route renders and rejects short password', async ({ page }) =
 
   await expect(page.getByRole('heading', { name: 'Entrar al panel' })).toBeVisible()
   await page.getByLabel('Correo electrónico').fill('ana@example.com')
-  await page.getByLabel('Contraseña').fill('a')
+  await page.getByLabel('Contraseña').fill('a'.repeat(73))
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
 
-  await expect(page.getByText('La contraseña es obligatoria.', { exact: true })).not.toBeVisible()
+  await expect(page.getByText('La contraseña no puede superar los 72 caracteres.', { exact: true })).toBeVisible()
 
 })
 
@@ -88,6 +142,26 @@ test('PWA manifest is available and offline state is visible', async ({ page, co
   await expect(page.getByRole('status')).toContainText('Estás sin conexión')
   await context.setOffline(false)
   await expect(page.getByRole('status')).toBeHidden()
+})
+
+test('functional modules render for authenticated user', async ({ page }) => {
+  await mockApi(page)
+  await authenticate(page)
+
+  const routes = [
+    ['/tareas', 'Tu lista de tareas'],
+    ['/categorias', 'Categorías de tareas'],
+    ['/metas', 'Metas por periodo'],
+    ['/reportes', 'Tu actividad en perspectiva'],
+    ['/historial', 'Actividad registrada'],
+    ['/calendario', 'Tareas por fecha'],
+  ] as const
+
+  for (const [route, heading] of routes) {
+    await page.goto(route)
+    await expect(page).toHaveURL(new RegExp(`${route}$`))
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+  }
 })
 
 test('protected dashboard and navigation work for authenticated user', async ({ page }) => {
