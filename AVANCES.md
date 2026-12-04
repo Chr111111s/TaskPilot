@@ -19,6 +19,9 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 11 | `feat: agregar perfil y SUPERADMIN inicial` | Perfil autenticado y creación segura del primer SUPERADMIN | Completado |
 | 12 | `feat: implementar administración de usuarios en la API` | Listado, edición, estado y asignación de roles con reglas | Completado |
 | 13 | `feat: crear pantallas de perfil y administración de usuarios` | Perfil editable, registro de cuentas y navegación por rol | Completado |
+| 14 | `feat: implementar CRUD de tareas en la API` | Tareas por usuario, filtros, orden, paginación y estados | Completado |
+| 15 | `feat: crear pantalla de tareas en el frontend` | Tablero, formulario, filtros, paginación y acciones | Completado |
+| 16 | `docs: actualizar avances con tareas` | Documentación del corte de tareas | Completado |
 
 ## Flujo de ramas
 
@@ -29,6 +32,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `feature/user-registration`: rama del registro de usuarios, creada a partir de `develop` después del merge del segundo PR.
 - `feature/auth-jwt`: rama de autenticación JWT, creada a partir de `develop` después del merge del registro.
 - `feature/user-administration`: rama de perfil y administración de usuarios, creada a partir de `develop` después del merge de JWT.
+- `feature/tasks`: rama del CRUD de tareas, creada a partir de `develop` después del merge de administración de usuarios.
 - `test` y `prod`: se crearán al configurar los ambientes de despliegue.
 
 ## Commit 1 — Documentación base
@@ -834,22 +838,159 @@ Un `USER` que intente abrir `/admin/usuarios` es redirigido al catálogo de role
 
 La interacción visual del navegador sigue pendiente de una prueba manual o de incorporar Playwright en un corte posterior.
 
+## Commit 14 — CRUD de tareas en la API
+
+### Endpoints
+
+```http
+POST   /api/v1/tasks
+GET    /api/v1/tasks
+GET    /api/v1/tasks/{id}
+PUT    /api/v1/tasks/{id}
+PATCH  /api/v1/tasks/{id}/status
+DELETE /api/v1/tasks/{id}
+```
+
+### Modelo
+
+| Campo | Tipo | Reglas |
+|-------|------|--------|
+| `title` | texto | Obligatorio, entre 2 y 150 caracteres |
+| `description` | texto | Opcional, hasta 2000 caracteres |
+| `dueDate` | fecha | Opcional (`YYYY-MM-DD`) |
+| `priority` | enum | `LOW`, `MEDIUM`, `HIGH`; por defecto `MEDIUM` |
+| `status` | enum | `PENDING`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`; inicia en `PENDING` |
+| `completedAt` | fecha/hora | Se registra al pasar a `COMPLETED` y se limpia al reabrir |
+
+Cada tarea pertenece a la cuenta autenticada. Las consultas, ediciones, cambios de estado y
+eliminaciones se resuelven con `id + usuario`, por lo que una tarea ajena responde `404` sin revelar
+su existencia.
+
+### Listado y filtros
+
+`GET /api/v1/tasks` acepta:
+
+| Parámetro | Uso |
+|-----------|-----|
+| `status` | Filtra por estado |
+| `priority` | Filtra por prioridad |
+| `search` | Busca por título, sin distinguir mayúsculas |
+| `from`, `to` | Rango de fecha límite |
+| `page`, `size` | Paginación; tamaño máximo 100 |
+| `sort` | Campo y dirección, por ejemplo `dueDate,asc` |
+
+La respuesta usa un sobre de página:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0
+}
+```
+
+El orden por defecto es fecha límite ascendente (sin fecha al final) y creación descendente.
+
+### Códigos de error nuevos
+
+| Código | HTTP | Situación |
+|--------|------|-----------|
+| `TASK_NOT_FOUND` | `404` | La tarea no existe o pertenece a otra cuenta |
+| `INVALID_DATE_RANGE` | `400` | `from` es posterior a `to` |
+| `INVALID_REQUEST` | `400` | Parámetro con valor no válido (por ejemplo un enum) |
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/src/main/resources/db/migration/V4__create_tasks_table.sql` | Tabla `tasks`, llave foránea e índices |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/Task.java` | Entidad, estados y fecha de finalización |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/TaskStatus.java` | Estados de tarea |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/TaskPriority.java` | Prioridades de tarea |
+| `TaskPilot/src/main/java/utez/taskpilot/repository/TaskRepository.java` | Consultas por propietario y especificaciones |
+| `TaskPilot/src/main/java/utez/taskpilot/service/TaskService.java` | Reglas, filtros, orden y paginación |
+| `TaskPilot/src/main/java/utez/taskpilot/controller/TaskController.java` | Endpoints de tareas |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/CreateTaskRequest.java` | Validación de alta |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/UpdateTaskRequest.java` | Validación de edición |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/ChangeTaskStatusRequest.java` | Cambio de estado |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/TaskResponse.java` | Representación de tarea |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/PageResponse.java` | Sobre de paginación reutilizable |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/TaskNotFoundException.java` | Tarea inexistente o ajena |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/InvalidDateRangeException.java` | Rango de fechas inválido |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/ApiExceptionHandler.java` | Respuestas `404`, `400` y parámetros inválidos |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/TaskControllerTest.java` | 15 pruebas de tareas y propiedad |
+| `TaskPilot/src/test/java/utez/taskpilot/repository/UserRepositoryTest.java` | Aislamiento de datos entre clases de prueba |
+
+## Commit 15 — Pantalla de tareas en el frontend
+
+### Ruta
+
+| Ruta | Acceso | Pantalla |
+|------|--------|----------|
+| `/tareas` | Autenticado | Tablero personal de tareas |
+
+La barra superior incorpora el enlace **Tareas** para todas las sesiones.
+
+### Comportamiento
+
+- Resumen de tareas totales, pendientes, en curso y completadas.
+- Formulario en línea para crear y editar con título, descripción, fecha límite y prioridad.
+- Filtros por estado, prioridad, orden y búsqueda por título con retardo de 300 ms.
+- Cambio de estado directo desde cada tarjeta.
+- Eliminación con confirmación.
+- Etiquetas de prioridad y avisos de fecha vencida.
+- Paginación anterior/siguiente.
+- Estados de carga, error, vacío y sin coincidencias.
+- Un `401` cierra la sesión y redirige al login.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilotFront/src/pages/TasksPage.tsx` | Tablero, formulario, filtros y acciones |
+| `TaskPilotFront/src/services/tasks.ts` | Llamadas al CRUD de tareas |
+| `TaskPilotFront/src/types/task.ts` | Tipos, etiquetas y validadores de la API |
+| `TaskPilotFront/src/App.tsx` | Ruta `/tareas` |
+| `TaskPilotFront/src/components/TopBar.tsx` | Enlace Tareas |
+| `TaskPilotFront/src/App.css` | Estilos de tarjetas, prioridades, formulario y responsive |
+
+### Verificación
+
+- **58 pruebas backend ejecutadas, 0 fallos, 0 errores.**
+- `npm.cmd run lint` sin errores.
+- `npm.cmd run build` con salida de producción correcta.
+- Flujo real contra MySQL local:
+  - sin token, `GET /tasks` respondió `401`;
+  - se crearon cinco tareas con prioridades y fechas distintas;
+  - el listado devolvió solo las tareas del propietario;
+  - los filtros por estado, prioridad, búsqueda y rango de fechas devolvieron lo esperado;
+  - la paginación devolvió `totalPages=3` con `size=2`;
+  - otro usuario recibió `404` al consultar, editar, cambiar estado o eliminar tareas ajenas;
+  - completar registró `completedAt` y reabrir lo limpió;
+  - un rango invertido, un enum inválido y datos inválidos respondieron `400`;
+  - la eliminación propia respondió `204` y el total bajó;
+  - las cuentas de prueba se eliminaron al terminar.
+- Vite sirvió `/tareas` con `200` y el proxy `/api/v1/tasks` respondió `401` sin token.
+
 ## Estado actual y siguientes pasos
 
-El proyecto ya tiene cinco cortes funcionales de extremo a extremo:
+El proyecto ya tiene seis cortes funcionales de extremo a extremo:
 
 - Catálogo de roles: base de datos, API y pantalla.
 - Registro de usuarios: entidad, endpoint con BCrypt, validación y pantalla.
 - Autenticación: login, JWT, perfil autenticado, rutas protegidas y logout.
 - Perfil: consulta y edición del nombre con sesión persistente.
 - Administración: SUPERADMIN inicial, listado, edición, estado y roles.
+- Tareas: CRUD con propiedad por usuario, filtros, orden, paginación y tablero.
 
-El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless. Ya existe autorización por rol en el backend y el sistema impide quedarse sin SUPERADMIN activo.
+El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless. Ya existe autorización por rol en el backend, el sistema impide quedarse sin SUPERADMIN activo y cada usuario solo puede operar sus propias tareas.
 
 Siguiente secuencia recomendada:
 
-1. CRUD de tareas con propiedad por usuario.
-2. CRUD de categorías personales y catálogo global.
+1. CRUD de categorías personales y catálogo global.
+2. Relación entre tareas y categorías.
 3. CRUD de metas y relación con tareas.
 4. Dashboard y “Mi día”.
 5. Reportes diario, semanal y mensual.
