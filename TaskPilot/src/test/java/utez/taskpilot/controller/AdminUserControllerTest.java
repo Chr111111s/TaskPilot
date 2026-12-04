@@ -3,6 +3,7 @@ package utez.taskpilot.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -239,6 +240,70 @@ class AdminUserControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, bearer(superAdmin)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
+    }
+
+    @Test
+    void superAdminCanCreateUserWithRole() throws Exception {
+        User superAdmin = createUser("root@example.com", RoleName.SUPERADMIN, true);
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(superAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Nueva Admin",
+                                  "email": "NUEVA@Example.com",
+                                  "password": "Clave1234",
+                                  "role": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Nueva Admin"))
+                .andExpect(jsonPath("$.email").value("nueva@example.com"))
+                .andExpect(jsonPath("$.role").value("ADMIN"))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        assertThat(userRepository.findByEmail("nueva@example.com").orElseThrow().getRole().getName())
+                .isEqualTo(RoleName.ADMIN);
+    }
+
+    @Test
+    void adminCannotCreateUsers() throws Exception {
+        User admin = createUser("admin@example.com", RoleName.ADMIN, true);
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Nuevo Usuario",
+                                  "email": "nuevo@example.com",
+                                  "password": "Clave1234",
+                                  "role": "USER"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsDuplicateEmailWhenCreatingUser() throws Exception {
+        User superAdmin = createUser("root@example.com", RoleName.SUPERADMIN, true);
+        createUser("ocupado@example.com", RoleName.USER, true);
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(superAdmin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Correo Ocupado",
+                                  "email": "ocupado@example.com",
+                                  "password": "Clave1234",
+                                  "role": "USER"
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
     }
 
     private User createUser(String email, RoleName roleName, boolean enabled) {

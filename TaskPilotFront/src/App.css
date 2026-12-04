@@ -339,6 +339,17 @@ h1 span {
   cursor: wait;
 }
 
+.refresh-button--primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--paper);
+}
+
+.refresh-button--primary:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
 .role-list {
   position: relative;
   display: grid;
@@ -1567,6 +1578,23 @@ h1 span {
 
 .user-editor .submit-button {
   max-width: 240px;
+}
+
+.user-editor .register-field select {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 0.95rem;
+}
+
+.user-editor .register-field select:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(31, 111, 107, 0.14);
 }
 
 .text-button {
