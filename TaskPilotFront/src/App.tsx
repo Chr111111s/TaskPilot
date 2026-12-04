@@ -3,6 +3,7 @@ import './App.css'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth-context'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CategoriesPage } from './pages/CategoriesPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -78,6 +79,10 @@ function AppRoutes() {
 
   if (path === '/tareas') {
     return <TasksPage />
+  }
+
+  if (path === '/categorias') {
+    return <CategoriesPage />
   }
 
   if (path === '/admin/usuarios') {

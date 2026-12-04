@@ -31,6 +31,9 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
             <AppLink className={navClass('/tareas')} to="/tareas">
               Tareas
             </AppLink>
+            <AppLink className={navClass('/categorias')} to="/categorias">
+              Categorías
+            </AppLink>
             <AppLink className={navClass('/')} to="/">
               Roles
             </AppLink>
