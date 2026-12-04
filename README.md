@@ -18,8 +18,9 @@ Aplicación full-stack para organizar tareas personales, categorías, metas y an
 - CRUD de tareas, filtros, estados y prioridades.
 - Categorías personales y catálogo global administrado por SUPERADMIN.
 - Metas diarias, semanales y mensuales con progreso derivado de tareas asociadas.
-- Dashboard, reportes e historial paginado.
+- Dashboard, reportes, historial paginado y calendario mensual.
 - OpenAPI/Swagger UI y health check.
+- PWA instalable con manifest, service worker y detección offline.
 - Pruebas backend y pruebas E2E con Playwright.
 
 ## Requisitos
@@ -85,7 +86,7 @@ $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-25.0.2"
 .\mvnw.cmd test
 ```
 
-El resultado actual es **96 pruebas aprobadas** con H2 en modo MySQL.
+El resultado actual es **98 pruebas aprobadas** con H2 en modo MySQL.
 
 Frontend:
 

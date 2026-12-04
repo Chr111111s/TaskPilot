@@ -11,6 +11,7 @@ Frontend React 19 + TypeScript + Vite de TaskPilot Personal.
 - `/metas`: metas y asociación de tareas.
 - `/reportes`: reportes diarios, semanales y mensuales.
 - `/historial`: historial filtrable y paginado.
+- `/calendario`: calendario mensual de vencimientos.
 - `/perfil`: datos de perfil y cambio de contraseña.
 - `/admin/usuarios`: administración de cuentas.
 - `/roles`: catálogo secundario de roles.
@@ -33,6 +34,8 @@ npm.cmd run test:e2e
 ```
 
 La suite Playwright incluye smoke tests de login, navegación autenticada y protección de rutas administrativas.
+
+La aplicación incluye manifest, icono, service worker de recursos estáticos y banner de conectividad offline.
 
 Si Chromium no está instalado:
 

@@ -3,6 +3,7 @@ import './App.css'
 import { AuthProvider } from './context/AuthContext'
 import { useAuth } from './context/auth-context'
 import { AdminUsersPage } from './pages/AdminUsersPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { GoalsPage } from './pages/GoalsPage'
@@ -29,6 +30,33 @@ function SessionSplash() {
           <p>Estamos comprobando tu token con la API.</p>
         </div>
       </main>
+    </div>
+  )
+}
+
+function OfflineIndicator() {
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
+
+  useEffect(() => {
+    const handleOnline = () => setOffline(false)
+    const handleOffline = () => setOffline(true)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  if (!offline) {
+    return null
+  }
+
+  return (
+    <div className="offline-banner" role="status" aria-live="polite">
+      Estás sin conexión. Las operaciones que requieren API no podrán sincronizarse hasta recuperar la red.
     </div>
   )
 }
@@ -89,6 +117,10 @@ function AppRoutes() {
     return <CategoriesPage />
   }
 
+  if (path === '/calendario') {
+    return <CalendarPage />
+  }
+
   if (path === '/metas') {
     return <GoalsPage />
   }
@@ -118,9 +150,12 @@ function AppRoutes() {
 
 function App() {
   return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
+    <>
+      <OfflineIndicator />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </>
   )
 }
 

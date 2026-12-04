@@ -76,6 +76,20 @@ test('public login route renders and rejects short password', async ({ page }) =
 
 })
 
+test('PWA manifest is available and offline state is visible', async ({ page, context }) => {
+  await mockApi(page)
+  await page.goto('/login')
+
+  const manifestResponse = await page.request.get('/manifest.webmanifest')
+  expect(manifestResponse.ok()).toBeTruthy()
+  expect(await manifestResponse.json()).toMatchObject({ name: 'TaskPilot Personal', display: 'standalone' })
+
+  await context.setOffline(true)
+  await expect(page.getByRole('status')).toContainText('Estás sin conexión')
+  await context.setOffline(false)
+  await expect(page.getByRole('status')).toBeHidden()
+})
+
 test('protected dashboard and navigation work for authenticated user', async ({ page }) => {
   await mockApi(page)
   await authenticate(page)
