@@ -11,6 +11,9 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 3 | `chore: agregar MySQL local para desarrollo` | MySQL 8 en Docker para pruebas locales | Completado |
 | 4 | `feat: exponer catálogo de roles en la API` | Endpoint `GET /api/v1/roles` y su prueba de integración | Completado |
 | 5 | `feat: mostrar roles del sistema en el frontend` | Pantalla React con estados de carga, error y vacío | Completado |
+| 6 | `feat: crear entidad de usuarios` | Tabla `users`, entidad, repositorio y pruebas de persistencia | Completado |
+| 7 | `feat: agregar registro de usuarios en la API` | `POST /api/v1/auth/register`, validación y BCrypt | Completado |
+| 8 | `feat: crear pantalla de registro en el frontend` | Formulario React conectado a la API y estado de éxito | Completado |
 
 ## Flujo de ramas
 
@@ -18,6 +21,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `develop`: rama de integración creada a partir de `main`.
 - `feature/roles`: rama de trabajo del catálogo de roles, creada a partir de `develop`.
 - `feature/roles-frontend`: rama de la API y la pantalla de roles, creada a partir de `develop` después del merge del primer PR.
+- `feature/user-registration`: rama del registro de usuarios, creada a partir de `develop` después del merge del segundo PR.
 - `test` y `prod`: se crearán al configurar los ambientes de despliegue.
 
 ## Commit 1 — Documentación base
@@ -312,15 +316,219 @@ npm.cmd run dev
 
 > En PowerShell, si `npm` está bloqueado por la política de ejecución de scripts, usar `npm.cmd`.
 
+## Commit 6 — Entidad de usuarios
+
+### Objetivo
+
+Incorporar la tabla `users` y su modelo JPA, manteniendo la relación con el catálogo de roles existente.
+
+### Archivos agregados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/src/main/resources/db/migration/V3__create_users_table.sql` | Creación de la tabla `users` con clave foránea a `roles` |
+| `TaskPilot/src/main/java/utez/taskpilot/entity/User.java` | Entidad con nombre, correo, hash de contraseña, rol, estado y auditoría |
+| `TaskPilot/src/main/java/utez/taskpilot/repository/UserRepository.java` | Búsqueda por correo y verificación de existencia |
+| `TaskPilot/src/test/java/utez/taskpilot/repository/UserRepositoryTest.java` | Persistencia, rol por defecto y correo duplicado |
+
+### Estructura de la tabla `users`
+
+| Columna | Tipo | Restricciones |
+|---------|------|---------------|
+| `id` | `BIGINT` | Clave primaria, autoincremental |
+| `name` | `VARCHAR(100)` | Obligatorio |
+| `email` | `VARCHAR(150)` | Obligatorio, único |
+| `password_hash` | `VARCHAR(100)` | Obligatorio |
+| `role_id` | `BIGINT` | Obligatorio, clave foránea a `roles` |
+| `enabled` | `BOOLEAN` | Obligatorio, verdadero por defecto |
+| `created_at` | `DATETIME(6)` | Obligatorio |
+| `updated_at` | `DATETIME(6)` | Obligatorio |
+
+### Decisiones técnicas
+
+- **Auditoría en la entidad**: `createdAt` y `updatedAt` se asignan con callbacks JPA.
+- **Rol obligatorio**: todo usuario debe tener un rol; el registro público siempre usará `USER`.
+- **Correo único**: la restricción existe tanto en la entidad como en la base de datos.
+- **Carga del rol en la búsqueda**: `findByEmail` usa `@EntityGraph` para que el rol esté disponible sin depender de la sesión de Hibernate.
+- **Estado habilitado**: se agrega desde ahora para soportar la administración de cuentas en cortes posteriores.
+
+### Verificación
+
+Las pruebas de persistencia validan que el usuario se guarda con rol, estado y fechas, y que un correo duplicado es rechazado.
+
+## Commit 7 — Registro de usuarios en la API
+
+### Endpoint
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+```
+
+Solicitud:
+
+```json
+{
+  "name": "Ana Pérez",
+  "email": "ana@example.com",
+  "password": "Clave1234"
+}
+```
+
+Respuesta `201 Created`:
+
+```json
+{
+  "id": 1,
+  "name": "Ana Pérez",
+  "email": "ana@example.com",
+  "role": "USER",
+  "enabled": true,
+  "createdAt": "2026-12-03T21:46:04.999545600Z"
+}
+```
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilot/pom.xml` | Dependencias de validación y BCrypt |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/RegisterRequest.java` | DTO validado del registro |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/UserResponse.java` | Respuesta pública sin hash de contraseña |
+| `TaskPilot/src/main/java/utez/taskpilot/dto/ApiErrorResponse.java` | Formato uniforme de errores |
+| `TaskPilot/src/main/java/utez/taskpilot/config/PasswordConfig.java` | Bean `BCryptPasswordEncoder` |
+| `TaskPilot/src/main/java/utez/taskpilot/service/AuthService.java` | Registro, normalización y asignación de rol |
+| `TaskPilot/src/main/java/utez/taskpilot/controller/AuthController.java` | Endpoint `POST /api/v1/auth/register` |
+| `TaskPilot/src/main/java/utez/taskpilot/exception/ApiExceptionHandler.java` | Manejo de validación, duplicados y JSON inválido |
+| `TaskPilot/src/test/java/utez/taskpilot/controller/AuthControllerTest.java` | Pruebas de integración del registro |
+
+### Reglas aplicadas
+
+- El correo se guarda en minúsculas y sin espacios exteriores.
+- El correo debe tener formato válido, ser único y no superar 150 caracteres.
+- El nombre debe tener entre 2 y 100 caracteres.
+- La contraseña debe tener entre 8 y 72 caracteres, con al menos una letra y un número.
+- La contraseña se almacena con BCrypt; nunca se devuelve en la respuesta.
+- El rol se asigna en el servidor como `USER`.
+- Un campo `role` enviado por el cliente se ignora.
+- Un correo duplicado responde `409 Conflict`.
+- Los datos inválidos responden `400 Bad Request` con errores por campo.
+
+Ejemplo de error de validación:
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "Revisa los datos del formulario.",
+  "fieldErrors": {
+    "email": "Ingresa un correo válido.",
+    "password": "La contraseña debe tener entre 8 y 72 caracteres."
+  }
+}
+```
+
+### Decisión sobre seguridad
+
+En este corte se agrega `spring-security-crypto` para BCrypt, no el starter completo de Spring Security. Así el registro puede implementarse sin bloquear todavía los endpoints existentes. La autenticación con JWT y la protección de rutas serán el siguiente corte.
+
+### Verificación
+
+- **11 pruebas ejecutadas, 0 fallos, 0 errores**.
+- Registro probado contra MySQL local: `201`, correo normalizado y hash BCrypt con prefijo `$2a$10$`.
+- Correo duplicado probado: `409`.
+- Datos inválidos probados: `400`.
+- Intento de enviar `role: SUPERADMIN`: la cuenta se crea como `USER`.
+
+## Commit 8 — Pantalla de registro en el frontend
+
+### Navegación
+
+Se agregaron dos rutas sin incorporar una dependencia nueva:
+
+| Ruta | Pantalla |
+|------|----------|
+| `/` | Catálogo de roles |
+| `/registro` | Registro de usuarios |
+
+El enrutador mínimo usa `history.pushState` y `popstate`, y los enlaces internos se resuelven con `AppLink`. Esto mantiene el frontend liviano y deja la puerta abierta para migrar a React Router cuando el proyecto lo requiera.
+
+### Archivos agregados o modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `TaskPilotFront/src/components/AppLink.tsx` | Enlace interno sin recarga completa |
+| `TaskPilotFront/src/components/TopBar.tsx` | Barra superior compartida entre pantallas |
+| `TaskPilotFront/src/types/user.ts` | Tipo `User` |
+| `TaskPilotFront/src/services/auth.ts` | Cliente de registro y error tipado de la API |
+| `TaskPilotFront/src/pages/RegisterPage.tsx` | Formulario, validación, errores y éxito |
+| `TaskPilotFront/src/pages/RolesPage.tsx` | Enlace a registro y barra compartida |
+| `TaskPilotFront/src/App.tsx` | Enrutamiento mínimo entre las dos pantallas |
+| `TaskPilotFront/src/App.css` | Estilos del registro, formulario y responsive |
+| `TaskPilotFront/index.html` | Título general de acceso |
+
+### Formulario
+
+- Nombre completo.
+- Correo electrónico.
+- Contraseña.
+- Confirmación de contraseña.
+- Reglas de contraseña visibles y actualizadas en vivo.
+- Validación en cliente antes de enviar.
+- Errores del backend asociados a cada campo.
+- Botón deshabilitado mientras se envía.
+- Mensaje claro para correo duplicado u otros errores.
+
+### Estado de éxito
+
+Al crear la cuenta se muestra:
+
+- Nombre, correo y rol `USER`.
+- Confirmación de que la contraseña se guardó cifrada.
+- Enlace para volver al catálogo.
+- Aviso de que el inicio de sesión se habilitará en el siguiente corte.
+
+### Accesibilidad y responsive
+
+- Etiquetas asociadas a cada campo.
+- `aria-invalid` y `aria-describedby` para errores.
+- Reglas de contraseña anunciadas como lista.
+- Foco visible y estados de error con color y texto.
+- Layout de dos columnas en escritorio y una columna en pantallas reducidas.
+- Animaciones desactivadas con `prefers-reduced-motion`.
+
+### Verificación
+
+```powershell
+cd TaskPilotFront
+npm.cmd run lint
+npm.cmd run build
+```
+
+Resultado: lint sin errores y build de producción correcto.
+
+También se probó el flujo completo desde el navegador:
+
+1. Abrir `http://localhost:5173/registro`.
+2. Completar nombre, correo, contraseña y confirmación.
+3. Enviar el formulario.
+4. Verificar el estado `Cuenta creada` con rol `USER`.
+
+El usuario de prueba se eliminó de MySQL después de la verificación.
+
 ## Estado actual y siguientes pasos
 
-El catálogo de roles ya funciona de extremo a extremo: MySQL local, migraciones Flyway, endpoint REST y pantalla React. El endpoint sigue siendo público y de solo lectura porque la autenticación todavía no forma parte de esta entrega.
+El proyecto ya tiene dos cortes funcionales de extremo a extremo:
+
+- Catálogo de roles: base de datos, API y pantalla.
+- Registro de usuarios: entidad, endpoint con BCrypt, validación y pantalla.
+
+El registro público sigue abierto y asigna siempre `USER`. Todavía no existe inicio de sesión ni token JWT, por lo que las cuentas creadas aún no pueden autenticarse.
 
 Siguiente secuencia recomendada:
 
-1. Crear la entidad `User` con relación a `Role`.
-2. Implementar registro e inicio de sesión con BCrypt.
-3. Configurar Spring Security y JWT.
-4. Proteger `/api/v1/roles` y agregar autorización por rol.
+1. Implementar `POST /api/v1/auth/login` con verificación BCrypt.
+2. Emitir y validar JWT.
+3. Configurar Spring Security y proteger `/api/v1/roles`.
+4. Implementar `GET /api/v1/auth/me` y el cierre de sesión en el frontend.
 5. Crear el usuario `SUPERADMIN` inicial de forma segura.
 6. Implementar perfil y administración de usuarios.
