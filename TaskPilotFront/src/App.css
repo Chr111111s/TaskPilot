@@ -97,6 +97,59 @@
   color: var(--signal);
 }
 
+.topbar-session {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.topbar-session__identity {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  text-align: right;
+}
+
+.topbar-session__identity strong {
+  font-family: var(--display);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.topbar-session__identity span {
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9fb8b2;
+}
+
+.topbar-session__identity b {
+  color: var(--signal);
+  font-weight: 600;
+}
+
+.topbar-logout {
+  padding: 7px 12px;
+  border: 1px solid rgba(237, 242, 239, 0.28);
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.topbar-logout:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
 /* --------------------------------------------------------------------------
    Layout
    -------------------------------------------------------------------------- */
@@ -685,6 +738,14 @@ h1 span {
   color: var(--ink-soft);
 }
 
+.clearance-card code {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.78em;
+}
+
 .clearance-card__meter {
   display: flex;
   align-items: center;
@@ -1018,6 +1079,67 @@ h1 span {
 }
 
 /* --------------------------------------------------------------------------
+   Login and session
+   -------------------------------------------------------------------------- */
+
+.login-layout {
+  width: min(1120px, 100%);
+}
+
+.auth-switch {
+  margin: 20px 0 0;
+  padding-top: 18px;
+  border-top: 1px dashed var(--line);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+.auth-switch a {
+  border-bottom: 1px solid rgba(31, 111, 107, 0.35);
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 160ms ease;
+}
+
+.auth-switch a:hover {
+  border-color: var(--teal);
+}
+
+.session-splash {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 48px 20px;
+}
+
+.session-splash__inner {
+  width: min(480px, 100%);
+  padding: clamp(28px, 5vw, 44px);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--signal);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.session-splash h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.session-splash p:last-child {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------------------------------------------------
    Responsive
    -------------------------------------------------------------------------- */
 
@@ -1052,8 +1174,18 @@ h1 span {
 
   .topbar-actions {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 14px;
+  }
+
+  .topbar-session {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .topbar-session__identity {
+    text-align: left;
   }
 
   .topbar-status__endpoint,

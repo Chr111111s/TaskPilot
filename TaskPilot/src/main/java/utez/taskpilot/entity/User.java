@@ -95,6 +95,14 @@ public class User {
         return enabled;
     }
 
+    public void activate() {
+        this.enabled = true;
+    }
+
+    public void deactivate() {
+        this.enabled = false;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

@@ -1,6 +1,5 @@
+import { API_BASE_URL, authHeaders, toApiError } from './api'
 import { isRoleName, type Role } from '../types/role'
-
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api/v1').replace(/\/+$/, '')
 
 function isRole(value: unknown): value is Role {
   if (typeof value !== 'object' || value === null) {
@@ -11,14 +10,14 @@ function isRole(value: unknown): value is Role {
   return typeof candidate.id === 'number' && isRoleName(candidate.name)
 }
 
-export async function fetchRoles(signal?: AbortSignal): Promise<Role[]> {
+export async function fetchRoles(token: string, signal?: AbortSignal): Promise<Role[]> {
   const response = await fetch(`${API_BASE_URL}/roles`, {
-    headers: { Accept: 'application/json' },
+    headers: authHeaders(token),
     signal,
   })
 
   if (!response.ok) {
-    throw new Error(`La API respondió con estado ${response.status}.`)
+    throw await toApiError(response)
   }
 
   const payload: unknown = await response.json()
