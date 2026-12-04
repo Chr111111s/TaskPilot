@@ -34,6 +34,33 @@ function SessionSplash() {
   )
 }
 
+function OfflineIndicator() {
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine)
+
+  useEffect(() => {
+    const handleOnline = () => setOffline(false)
+    const handleOffline = () => setOffline(true)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  if (!offline) {
+    return null
+  }
+
+  return (
+    <div className="offline-banner" role="status" aria-live="polite">
+      Estás sin conexión. Las operaciones que requieren API no podrán sincronizarse hasta recuperar la red.
+    </div>
+  )
+}
+
 function AppRoutes() {
   const [path, setPath] = useState(getPath)
   const { status, user } = useAuth()
@@ -123,9 +150,12 @@ function AppRoutes() {
 
 function App() {
   return (
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
+    <>
+      <OfflineIndicator />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </>
   )
 }
 

@@ -3029,6 +3029,27 @@ h1 span {
 }
 
 /* --------------------------------------------------------------------------
+   PWA / connectivity
+   -------------------------------------------------------------------------- */
+
+.offline-banner {
+  position: fixed;
+  z-index: 100;
+  right: 18px;
+  bottom: 18px;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  background: #fff5ef;
+  color: var(--ink);
+  box-shadow: 0 12px 30px rgba(19, 42, 46, 0.16);
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+}
+
+/* --------------------------------------------------------------------------
    Calendar
    -------------------------------------------------------------------------- */
 
