@@ -19,13 +19,16 @@ import utez.taskpilot.dto.CreateTaskRequest;
 import utez.taskpilot.dto.PageResponse;
 import utez.taskpilot.dto.TaskResponse;
 import utez.taskpilot.dto.UpdateTaskRequest;
+import utez.taskpilot.entity.Category;
 import utez.taskpilot.entity.Task;
 import utez.taskpilot.entity.TaskPriority;
 import utez.taskpilot.entity.TaskStatus;
 import utez.taskpilot.entity.User;
+import utez.taskpilot.exception.CategoryNotFoundException;
 import utez.taskpilot.exception.InvalidDateRangeException;
 import utez.taskpilot.exception.TaskNotFoundException;
 import utez.taskpilot.exception.UnauthorizedException;
+import utez.taskpilot.repository.CategoryRepository;
 import utez.taskpilot.repository.TaskRepository;
 import utez.taskpilot.repository.UserRepository;
 
@@ -39,10 +42,16 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
 
-    public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
+    public TaskService(
+            TaskRepository taskRepository,
+            UserRepository userRepository,
+            CategoryRepository categoryRepository
+    ) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     @Transactional
@@ -57,6 +66,7 @@ public class TaskService {
                 request.dueDate(),
                 request.priority() == null ? TaskPriority.MEDIUM : request.priority()
         );
+        task.assignCategory(resolveCategory(userId, request.categoryId()));
 
         return TaskResponse.from(taskRepository.saveAndFlush(task));
     }
@@ -66,6 +76,7 @@ public class TaskService {
             Long userId,
             TaskStatus status,
             TaskPriority priority,
+            Long categoryId,
             String search,
             LocalDate from,
             LocalDate to,
@@ -77,7 +88,9 @@ public class TaskService {
             throw new InvalidDateRangeException();
         }
 
-        Specification<Task> specification = buildSpecification(userId, status, priority, search, from, to);
+        Specification<Task> specification = buildSpecification(
+                userId, status, priority, categoryId, search, from, to
+        );
         PageRequest pageRequest = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
@@ -102,6 +115,7 @@ public class TaskService {
                 request.dueDate(),
                 request.priority()
         );
+        task.assignCategory(resolveCategory(userId, request.categoryId()));
 
         return TaskResponse.from(taskRepository.saveAndFlush(task));
     }
@@ -125,10 +139,20 @@ public class TaskService {
                 .orElseThrow(TaskNotFoundException::new);
     }
 
+    private Category resolveCategory(Long userId, Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+
+        return categoryRepository.findAvailableById(userId, categoryId)
+                .orElseThrow(CategoryNotFoundException::new);
+    }
+
     private Specification<Task> buildSpecification(
             Long userId,
             TaskStatus status,
             TaskPriority priority,
+            Long categoryId,
             String search,
             LocalDate from,
             LocalDate to
@@ -143,6 +167,10 @@ public class TaskService {
 
             if (priority != null) {
                 predicates.add(criteriaBuilder.equal(root.get("priority"), priority));
+            }
+
+            if (categoryId != null) {
+                predicates.add(criteriaBuilder.equal(root.get("category").get("id"), categoryId));
             }
 
             if (StringUtils.hasText(search)) {

@@ -19,7 +19,9 @@ public record UpdateTaskRequest(
         LocalDate dueDate,
 
         @NotNull(message = "La prioridad es obligatoria.")
-        TaskPriority priority
+        TaskPriority priority,
+
+        Long categoryId
 ) {
 
     public UpdateTaskRequest {

@@ -29,6 +29,10 @@ public class Task {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
     @Column(name = "title", nullable = false, length = 150)
     private String title;
 
@@ -97,6 +101,10 @@ public class Task {
         this.priority = priority;
     }
 
+    public void assignCategory(Category category) {
+        this.category = category;
+    }
+
     public void changeStatus(TaskStatus status) {
         this.status = status;
 
@@ -115,6 +123,10 @@ public class Task {
 
     public User getUser() {
         return user;
+    }
+
+    public Category getCategory() {
+        return category;
     }
 
     public String getTitle() {

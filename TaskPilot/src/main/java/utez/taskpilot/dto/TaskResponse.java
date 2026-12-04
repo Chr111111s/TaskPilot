@@ -14,6 +14,7 @@ public record TaskResponse(
         LocalDate dueDate,
         TaskPriority priority,
         TaskStatus status,
+        CategorySummary category,
         Instant completedAt,
         Instant createdAt,
         Instant updatedAt
@@ -27,6 +28,7 @@ public record TaskResponse(
                 task.getDueDate(),
                 task.getPriority(),
                 task.getStatus(),
+                CategorySummary.from(task.getCategory()),
                 task.getCompletedAt(),
                 task.getCreatedAt(),
                 task.getUpdatedAt()

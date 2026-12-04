@@ -89,6 +89,20 @@ public class ApiExceptionHandler {
         );
     }
 
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleCategoryNotFound(CategoryNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiErrorResponse.of("CATEGORY_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(DuplicateCategoryException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateCategory(DuplicateCategoryException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiErrorResponse.of("DUPLICATE_CATEGORY", exception.getMessage())
+        );
+    }
+
     @ExceptionHandler(InvalidDateRangeException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidDateRange(InvalidDateRangeException exception) {
         return ResponseEntity.badRequest().body(

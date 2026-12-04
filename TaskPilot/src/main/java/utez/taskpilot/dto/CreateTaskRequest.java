@@ -17,7 +17,9 @@ public record CreateTaskRequest(
 
         LocalDate dueDate,
 
-        TaskPriority priority
+        TaskPriority priority,
+
+        Long categoryId
 ) {
 
     public CreateTaskRequest {
