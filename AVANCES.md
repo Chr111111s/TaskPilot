@@ -22,6 +22,13 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 14 | `feat: implementar CRUD de tareas en la API` | Tareas por usuario, filtros, orden, paginación y estados | Completado |
 | 15 | `feat: crear pantalla de tareas en el frontend` | Tablero, formulario, filtros, paginación y acciones | Completado |
 | 16 | `docs: actualizar avances con tareas` | Documentación del corte de tareas | Completado |
+| 17 | `feat: agregar categorías personales y globales` | Catálogo personal/global, migración V5 y CRUD del frontend | Completado |
+| 18 | `feat: implementar metas y vinculación con tareas` | Metas por periodos, estados, progreso y migración V6 | Completado |
+| 19 | `feat: implementar dashboard, reportes e historial` | Analítica semanal, reportes, historial paginado y pantallas React | Completado |
+| 20 | `feat: permitir cambio de contraseña desde el perfil` | Cambio seguro con BCrypt y validaciones en API/UI | Completado |
+| 21 | `feat: permitir a SUPERADMIN crear cuentas desde la administración` | Alta administrativa, UI y pruebas por rol | Completado |
+| 22 | `feat: exponer health check y documentación OpenAPI` | Actuator health, Swagger/OpenAPI y pruebas públicas | Completado |
+| 23 | `test: agregar pruebas E2E con Playwright` | Smoke tests de login, navegación y protección de rutas | Completado |
 
 ## Flujo de ramas
 
@@ -33,9 +40,32 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `feature/auth-jwt`: rama de autenticación JWT, creada a partir de `develop` después del merge del registro.
 - `feature/user-administration`: rama de perfil y administración de usuarios, creada a partir de `develop` después del merge de JWT.
 - `feature/tasks`: rama del CRUD de tareas, creada a partir de `develop` después del merge de administración de usuarios.
-- `test` y `prod`: se crearán al configurar los ambientes de despliegue.
+- `feature/remaining-modules`: rama única progresiva para categorías, metas, analítica, seguridad, administración, documentación y pruebas E2E.
 
-## Commit 1 — Documentación base
+
+## Cierre funcional — módulos restantes
+
+### Alcance completado
+
+- Categorías personales y catálogo global con reglas de propiedad; las globales se desactivan sin borrado físico.
+- Metas diarias, semanales y mensuales con estados, fechas, asociación de tareas y progreso derivado.
+- Dashboard, reportes diarios/semanales/mensuales e historial paginado y filtrable.
+- Navegación React para Inicio, Tareas, Categorías, Metas, Reportes, Historial, Perfil y Usuarios; Roles conserva ruta secundaria.
+- Cambio de contraseña desde el perfil con BCrypt y validaciones de longitud/patrones.
+- Creación administrativa de usuarios por SUPERADMIN con rol inicial.
+- OpenAPI/Swagger UI y endpoint público `/actuator/health`.
+- Pruebas E2E con Playwright para login, navegación autenticada y protección de rutas administrativas.
+
+### Verificaciones
+
+- Backend: 96 pruebas integradas/inventadas según suite actual, todas sin fallos.
+- Frontend: `npm.cmd run lint` pasa.
+- Frontend: `npm.cmd run build` pasa.
+- Frontend E2E: `npm.cmd run test:e2e` pasa con 2 pruebas Chromium.
+
+### Fuera de alcance explícito
+
+No se implementaron Docker, HTTPS, Terraform, Jenkins ni EC2 en esta fase.
 
 - Se versiona `TaskPilot_Personal_Especificacion_Completa.md` en la raíz del repositorio.
 - El documento reúne contexto, requisitos funcionales y no funcionales, arquitectura, API, DevOps y criterios de aceptación.
