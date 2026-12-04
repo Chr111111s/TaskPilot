@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+import utez.taskpilot.dto.ChangePasswordRequest;
 import utez.taskpilot.dto.UpdateProfileRequest;
 import utez.taskpilot.dto.UserResponse;
 import utez.taskpilot.security.JwtService;
@@ -34,5 +35,13 @@ public class ProfileController {
             @Valid @RequestBody UpdateProfileRequest request
     ) {
         return profileService.updateProfile(principal.id(), request);
+    }
+
+    @PutMapping("/password")
+    public void changePassword(
+            @AuthenticationPrincipal JwtService.AuthenticatedUser principal,
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+        profileService.changePassword(principal.id(), request);
     }
 }

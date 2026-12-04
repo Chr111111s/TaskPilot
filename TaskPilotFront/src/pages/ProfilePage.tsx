@@ -3,7 +3,7 @@ import { AppLink } from '../components/AppLink'
 import { TopBar } from '../components/TopBar'
 import { useAuth } from '../context/auth-context'
 import { ApiRequestError } from '../services/api'
-import { updateProfile } from '../services/profile'
+import { changePassword, updateProfile } from '../services/profile'
 
 type SaveState = 'idle' | 'saving' | 'success' | 'error'
 
@@ -33,6 +33,14 @@ export function ProfilePage() {
   const [fieldError, setFieldError] = useState('')
   const [serverError, setServerError] = useState('')
   const [state, setState] = useState<SaveState>('idle')
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  })
+  const [passwordState, setPasswordState] = useState<SaveState>('idle')
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState<Record<string, string>>({})
 
   useEffect(() => {
     document.title = 'TaskPilot · Mi perfil'
@@ -88,6 +96,79 @@ export function ProfilePage() {
 
         setServerError(error instanceof Error ? error.message : 'Ocurrió un error inesperado.')
         setState('error')
+      })
+  }
+
+  function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
+    const { name, value } = event.target
+    setPasswordForm((current) => ({ ...current, [name]: value }))
+    setPasswordFieldErrors((current) => {
+      if (!current[name]) {
+        return current
+      }
+
+      const next = { ...current }
+      delete next[name]
+      return next
+    })
+    setPasswordError('')
+    setPasswordState('idle')
+  }
+
+  function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!token) {
+      return
+    }
+
+    const errors: Record<string, string> = {}
+
+    if (!passwordForm.currentPassword) {
+      errors.currentPassword = 'Escribe tu contraseña actual.'
+    }
+
+    if (passwordForm.newPassword.length < 8 || passwordForm.newPassword.length > 72) {
+      errors.newPassword = 'La contraseña debe tener entre 8 y 72 caracteres.'
+    } else if (!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(passwordForm.newPassword)) {
+      errors.newPassword = 'Incluye al menos una letra y un número.'
+    }
+
+    if (passwordForm.confirmPassword !== passwordForm.newPassword) {
+      errors.confirmPassword = 'La confirmación no coincide.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setPasswordFieldErrors(errors)
+      return
+    }
+
+    setPasswordState('saving')
+    setPasswordError('')
+
+    changePassword(token, {
+      currentPassword: passwordForm.currentPassword,
+      newPassword: passwordForm.newPassword,
+    })
+      .then(() => {
+        setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+        setPasswordState('success')
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiRequestError) {
+          if (error.status === 401) {
+            logout()
+            return
+          }
+
+          setPasswordError(error.message)
+          setPasswordFieldErrors(error.fieldErrors)
+          setPasswordState('error')
+          return
+        }
+
+        setPasswordError(error instanceof Error ? error.message : 'Ocurrió un error inesperado.')
+        setPasswordState('error')
       })
   }
 
@@ -234,8 +315,88 @@ export function ProfilePage() {
             </button>
           </form>
 
+          <div className="profile-password" aria-labelledby="profile-password-title">
+            <div className="register-panel__head">
+              <p className="eyebrow">Seguridad</p>
+              <h2 id="profile-password-title">Cambiar contraseña</h2>
+              <p>Usa al menos 8 caracteres, con una letra y un número.</p>
+            </div>
+
+            {passwordState === 'success' && (
+              <div className="form-success" role="status">
+                <strong>Contraseña actualizada.</strong>
+                <span>Usa la nueva contraseña en tu próximo inicio de sesión.</span>
+              </div>
+            )}
+
+            {passwordError && (
+              <div className="form-alert" role="alert">
+                <strong>No se pudo cambiar la contraseña.</strong>
+                <span>{passwordError}</span>
+              </div>
+            )}
+
+            <form className="register-form" onSubmit={handlePasswordSubmit} noValidate>
+              <div className={`register-field${passwordFieldErrors.currentPassword ? ' register-field--invalid' : ''}`}>
+                <div className="register-field__label">
+                  <label htmlFor="profile-current-password">Contraseña actual *</label>
+                </div>
+                <input
+                  id="profile-current-password"
+                  name="currentPassword"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwordForm.currentPassword}
+                  onChange={handlePasswordChange}
+                />
+                {passwordFieldErrors.currentPassword && (
+                  <p className="register-field__error">{passwordFieldErrors.currentPassword}</p>
+                )}
+              </div>
+
+              <div className={`register-field${passwordFieldErrors.newPassword ? ' register-field--invalid' : ''}`}>
+                <div className="register-field__label">
+                  <label htmlFor="profile-new-password">Nueva contraseña *</label>
+                </div>
+                <input
+                  id="profile-new-password"
+                  name="newPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  value={passwordForm.newPassword}
+                  onChange={handlePasswordChange}
+                />
+                {passwordFieldErrors.newPassword && (
+                  <p className="register-field__error">{passwordFieldErrors.newPassword}</p>
+                )}
+              </div>
+
+              <div className={`register-field${passwordFieldErrors.confirmPassword ? ' register-field--invalid' : ''}`}>
+                <div className="register-field__label">
+                  <label htmlFor="profile-confirm-password">Confirmar contraseña *</label>
+                </div>
+                <input
+                  id="profile-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  value={passwordForm.confirmPassword}
+                  onChange={handlePasswordChange}
+                />
+                {passwordFieldErrors.confirmPassword && (
+                  <p className="register-field__error">{passwordFieldErrors.confirmPassword}</p>
+                )}
+              </div>
+
+              <button className="submit-button" type="submit" disabled={passwordState === 'saving'}>
+                <span>{passwordState === 'saving' ? 'Actualizando…' : 'Actualizar contraseña'}</span>
+                <span aria-hidden="true">{passwordState === 'saving' ? '··' : '→'}</span>
+              </button>
+            </form>
+          </div>
+
           <p className="auth-switch">
-            <AppLink to="/">Volver al catálogo de roles</AppLink>
+            <AppLink to="/">Volver al dashboard</AppLink>
           </p>
         </section>
       </main>

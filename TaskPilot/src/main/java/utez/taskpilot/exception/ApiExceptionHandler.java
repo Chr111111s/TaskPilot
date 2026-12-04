@@ -61,6 +61,13 @@ public class ApiExceptionHandler {
         );
     }
 
+    @ExceptionHandler(InvalidPasswordException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPassword(InvalidPasswordException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_PASSWORD", exception.getMessage())
+        );
+    }
+
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleUserNotFound(UserNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
