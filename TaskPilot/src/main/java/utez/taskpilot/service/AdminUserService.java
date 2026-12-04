@@ -4,9 +4,11 @@ import java.util.List;
 import java.util.Locale;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import utez.taskpilot.dto.AdminCreateUserRequest;
 import utez.taskpilot.dto.AdminUpdateUserRequest;
 import utez.taskpilot.dto.UserResponse;
 import utez.taskpilot.entity.Role;
@@ -24,10 +26,16 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public AdminUserService(UserRepository userRepository, RoleRepository roleRepository) {
+    public AdminUserService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder
+    ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -41,6 +49,31 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public UserResponse findById(Long userId) {
         return UserResponse.from(findUser(userId));
+    }
+
+    @Transactional
+    public UserResponse create(AdminCreateUserRequest request) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+
+        if (userRepository.existsByEmail(email)) {
+            throw new EmailAlreadyRegisteredException();
+        }
+
+        Role role = roleRepository.findByName(request.role())
+                .orElseThrow(() -> new IllegalStateException("El rol solicitado no está configurado."));
+
+        User user = new User(
+                request.name(),
+                email,
+                passwordEncoder.encode(request.password()),
+                role
+        );
+
+        try {
+            return UserResponse.from(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException exception) {
+            throw new EmailAlreadyRegisteredException();
+        }
     }
 
     @Transactional

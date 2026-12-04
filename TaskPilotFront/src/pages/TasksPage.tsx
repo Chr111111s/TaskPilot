@@ -8,6 +8,7 @@ import {
 import { TopBar } from '../components/TopBar'
 import { useAuth } from '../context/auth-context'
 import { ApiRequestError } from '../services/api'
+import { fetchCategories } from '../services/categories'
 import {
   changeTaskStatus,
   createTask,
@@ -16,6 +17,7 @@ import {
   updateTask,
   type TaskInput,
 } from '../services/tasks'
+import type { Category } from '../types/category'
 import {
   TASK_PRIORITIES,
   TASK_PRIORITY_LABELS,
@@ -44,6 +46,7 @@ const EMPTY_FORM: TaskInput = {
   description: '',
   dueDate: '',
   priority: 'MEDIUM',
+  categoryId: null,
 }
 
 function today(): string {
@@ -89,8 +92,10 @@ export function TasksPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | TaskStatus>('ALL')
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TaskPriority>('ALL')
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | number>('ALL')
   const [sort, setSort] = useState<string>(SORT_OPTIONS[0].value)
   const [page, setPage] = useState(0)
+  const [categories, setCategories] = useState<Category[]>([])
 
   const [formMode, setFormMode] = useState<FormMode>(null)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
@@ -126,11 +131,28 @@ export function TasksPage() {
 
     const controller = new AbortController()
 
+    fetchCategories(token, false, controller.signal)
+      .then(setCategories)
+      .catch(() => {
+        // La categoría es opcional; si falla, el tablero sigue funcionando sin filtros.
+      })
+
+    return () => controller.abort()
+  }, [token])
+
+  useEffect(() => {
+    if (!token) {
+      return
+    }
+
+    const controller = new AbortController()
+
     fetchTasks(
       token,
       {
         status: statusFilter === 'ALL' ? undefined : statusFilter,
         priority: priorityFilter === 'ALL' ? undefined : priorityFilter,
+        categoryId: categoryFilter === 'ALL' ? undefined : categoryFilter,
         search: debouncedSearch || undefined,
         page,
         size: PAGE_SIZE,
@@ -157,7 +179,7 @@ export function TasksPage() {
       })
 
     return () => controller.abort()
-  }, [debouncedSearch, logout, page, priorityFilter, requestId, sort, statusFilter, token])
+  }, [categoryFilter, debouncedSearch, logout, page, priorityFilter, requestId, sort, statusFilter, token])
 
   const tasks = data?.content ?? []
   const totalElements = data?.totalElements ?? 0
@@ -214,6 +236,7 @@ export function TasksPage() {
       description: task.description ?? '',
       dueDate: task.dueDate ?? '',
       priority: task.priority,
+      categoryId: task.category?.id ?? null,
     })
     setFormErrors({})
     setNotice('')
@@ -231,7 +254,18 @@ export function TasksPage() {
   ) {
     const { name, value } = event.target
 
-    setForm((current) => ({ ...current, [name]: value }))
+    setForm((current) => {
+      if (name === 'categoryId') {
+        return { ...current, categoryId: value ? Number(value) : null }
+      }
+
+      if (name === 'priority') {
+        return { ...current, priority: value as TaskPriority }
+      }
+
+      return { ...current, [name]: value }
+    })
+
     setFormErrors((current) => {
       if (!current[name]) {
         return current
@@ -272,6 +306,7 @@ export function TasksPage() {
       description,
       dueDate: form.dueDate,
       priority: form.priority,
+      categoryId: form.categoryId,
     }
 
     setSaving(true)
@@ -459,6 +494,24 @@ export function TasksPage() {
               </label>
 
               <label className="admin-filter">
+                <span>Categoría</span>
+                <select
+                  value={categoryFilter === 'ALL' ? 'ALL' : String(categoryFilter)}
+                  onChange={(event) => {
+                    setCategoryFilter(event.target.value === 'ALL' ? 'ALL' : Number(event.target.value))
+                    setPage(0)
+                  }}
+                >
+                  <option value="ALL">Todas</option>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="admin-filter">
                 <span>Orden</span>
                 <select
                   value={sort}
@@ -568,6 +621,25 @@ export function TasksPage() {
                   </select>
                 </div>
 
+                <div className="register-field">
+                  <div className="register-field__label">
+                    <label htmlFor="task-category">Categoría</label>
+                  </div>
+                  <select
+                    id="task-category"
+                    name="categoryId"
+                    value={form.categoryId === null ? '' : String(form.categoryId)}
+                    onChange={handleFormChange}
+                  >
+                    <option value="">Sin categoría</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className={`register-field task-editor__description${formErrors.description ? ' register-field--invalid' : ''}`}>
                   <div className="register-field__label">
                     <label htmlFor="task-description">Descripción</label>
@@ -616,11 +688,11 @@ export function TasksPage() {
           {state === 'success' && tasks.length === 0 && (
             <div className="state-panel" role="status">
               <p className="state-panel__code">Tablero / Vacío</p>
-              <h3>{totalElements === 0 && !debouncedSearch && statusFilter === 'ALL' && priorityFilter === 'ALL'
+              <h3>{totalElements === 0 && !debouncedSearch && statusFilter === 'ALL' && priorityFilter === 'ALL' && categoryFilter === 'ALL'
                 ? 'Todavía no tienes tareas'
                 : 'No hay tareas que coincidan'}</h3>
               <p>
-                {totalElements === 0 && !debouncedSearch && statusFilter === 'ALL' && priorityFilter === 'ALL'
+                {totalElements === 0 && !debouncedSearch && statusFilter === 'ALL' && priorityFilter === 'ALL' && categoryFilter === 'ALL'
                   ? 'Crea tu primera tarea para empezar a organizar tu día.'
                   : 'Ajusta la búsqueda o los filtros para ver otras tareas.'}
               </p>
@@ -649,6 +721,14 @@ export function TasksPage() {
                       {task.description && <p className="task-card__description">{task.description}</p>}
 
                       <div className="task-card__meta">
+                        {task.category && (
+                          <span
+                            className="task-category"
+                            style={{ borderColor: task.category.color, color: task.category.color }}
+                          >
+                            {task.category.name}
+                          </span>
+                        )}
                         <span className={overdue ? 'task-due is-overdue' : 'task-due'}>
                           {overdue ? 'Vencida · ' : 'Límite · '}
                           {formatDueDate(task.dueDate)}

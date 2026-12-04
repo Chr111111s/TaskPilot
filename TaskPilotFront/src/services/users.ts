@@ -7,6 +7,13 @@ export interface AdminUpdateUserInput {
   email: string
 }
 
+export interface AdminCreateUserInput {
+  name: string
+  email: string
+  password: string
+  role: RoleName
+}
+
 function isUserList(value: unknown): value is User[] {
   return Array.isArray(value) && value.every(isUser)
 }
@@ -28,6 +35,26 @@ export async function fetchUsers(token: string, signal?: AbortSignal): Promise<U
   }
 
   return payload
+}
+
+export async function adminCreateUser(
+  token: string,
+  input: AdminCreateUserInput,
+): Promise<User> {
+  const response = await fetch(`${API_BASE_URL}/admin/users`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders(token),
+      ...jsonHeaders(),
+    },
+    body: JSON.stringify(input),
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  return parseUser(await response.json())
 }
 
 export async function adminUpdateUser(

@@ -28,11 +28,23 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
       <div className="topbar-actions">
         {user && (
           <nav className="topbar-nav" aria-label="Secciones">
+            <AppLink className={navClass('/')} to="/">
+              Inicio
+            </AppLink>
             <AppLink className={navClass('/tareas')} to="/tareas">
               Tareas
             </AppLink>
-            <AppLink className={navClass('/')} to="/">
-              Roles
+            <AppLink className={navClass('/categorias')} to="/categorias">
+              Categorías
+            </AppLink>
+            <AppLink className={navClass('/metas')} to="/metas">
+              Metas
+            </AppLink>
+            <AppLink className={navClass('/reportes')} to="/reportes">
+              Reportes
+            </AppLink>
+            <AppLink className={navClass('/historial')} to="/historial">
+              Historial
             </AppLink>
             <AppLink className={navClass('/perfil')} to="/perfil">
               Perfil

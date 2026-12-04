@@ -5,6 +5,11 @@ export interface ProfileInput {
   name: string
 }
 
+export interface ChangePasswordInput {
+  currentPassword: string
+  newPassword: string
+}
+
 export async function fetchProfile(token: string, signal?: AbortSignal): Promise<User> {
   const response = await fetch(`${API_BASE_URL}/profile`, {
     headers: authHeaders(token),
@@ -45,4 +50,19 @@ export async function updateProfile(token: string, input: ProfileInput): Promise
   }
 
   return payload
+}
+
+export async function changePassword(token: string, input: ChangePasswordInput): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/profile/password`, {
+    method: 'PUT',
+    headers: {
+      ...authHeaders(token),
+      ...jsonHeaders(),
+    },
+    body: JSON.stringify(input),
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
 }

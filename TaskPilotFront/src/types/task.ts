@@ -1,3 +1,5 @@
+import { isCategorySummary, type CategorySummary } from './category'
+
 export const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const
 export const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH'] as const
 
@@ -24,6 +26,7 @@ export interface Task {
   dueDate: string | null
   priority: TaskPriority
   status: TaskStatus
+  category: CategorySummary | null
   completedAt: string | null
   createdAt: string
   updatedAt: string
@@ -59,6 +62,7 @@ export function isTask(value: unknown): value is Task {
     (candidate.dueDate === null || typeof candidate.dueDate === 'string') &&
     isTaskPriority(candidate.priority) &&
     isTaskStatus(candidate.status) &&
+    (candidate.category === null || isCategorySummary(candidate.category)) &&
     (candidate.completedAt === null || typeof candidate.completedAt === 'string') &&
     typeof candidate.createdAt === 'string' &&
     typeof candidate.updatedAt === 'string'

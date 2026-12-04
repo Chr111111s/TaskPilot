@@ -106,6 +106,64 @@ class ProfileControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    @Test
+    void changesPasswordWithValidCurrentPassword() throws Exception {
+        User user = createUser("ana@example.com", RoleName.USER);
+        String token = jwtService.issue(user).token();
+
+        mockMvc.perform(put("/api/v1/profile/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Clave1234",
+                                  "newPassword": "NuevaClave99"
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        User reloaded = userRepository.findById(user.getId()).orElseThrow();
+        assertThat(passwordEncoder.matches("NuevaClave99", reloaded.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("Clave1234", reloaded.getPasswordHash())).isFalse();
+    }
+
+    @Test
+    void rejectsWrongCurrentPassword() throws Exception {
+        User user = createUser("ana@example.com", RoleName.USER);
+        String token = jwtService.issue(user).token();
+
+        mockMvc.perform(put("/api/v1/profile/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Incorrecta1",
+                                  "newPassword": "NuevaClave99"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
+    }
+
+    @Test
+    void rejectsWeakNewPassword() throws Exception {
+        User user = createUser("ana@example.com", RoleName.USER);
+        String token = jwtService.issue(user).token();
+
+        mockMvc.perform(put("/api/v1/profile/password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "currentPassword": "Clave1234",
+                                  "newPassword": "sololetras"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors.newPassword").exists());
+    }
+
     private User createUser(String email, RoleName roleName) {
         Role role = roleRepository.findByName(roleName).orElseThrow();
         return userRepository.saveAndFlush(new User(

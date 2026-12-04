@@ -3,6 +3,7 @@ import { TopBar } from '../components/TopBar'
 import { useAuth } from '../context/auth-context'
 import { ApiRequestError } from '../services/api'
 import {
+  adminCreateUser,
   adminUpdateUser,
   assignUserRole,
   fetchUsers,
@@ -39,6 +40,15 @@ export function AdminUsersPage() {
   const [editEmail, setEditEmail] = useState('')
   const [editErrors, setEditErrors] = useState<Record<string, string>>({})
   const [savingEdit, setSavingEdit] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'USER' as RoleName,
+  })
+  const [createErrors, setCreateErrors] = useState<Record<string, string>>({})
+  const [savingCreate, setSavingCreate] = useState(false)
 
   const isSuperAdmin = user?.role === 'SUPERADMIN'
 
@@ -262,6 +272,83 @@ export function AdminUsersPage() {
       .finally(() => setBusyId(null))
   }
 
+  function handleCreateChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const { name, value } = event.target
+
+    setCreateForm((current) =>
+      name === 'role'
+        ? { ...current, role: value as RoleName }
+        : { ...current, [name]: value },
+    )
+    setCreateErrors((current) => {
+      if (!current[name]) {
+        return current
+      }
+
+      const next = { ...current }
+      delete next[name]
+      return next
+    })
+    setActionError('')
+    setNotice('')
+  }
+
+  function resetCreate() {
+    setCreating(false)
+    setCreateForm({ name: '', email: '', password: '', role: 'USER' })
+    setCreateErrors({})
+  }
+
+  function handleCreateSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!token) {
+      return
+    }
+
+    const errors: Record<string, string> = {}
+    const name = createForm.name.trim()
+    const email = createForm.email.trim()
+
+    if (name.length < 2 || name.length > 100) {
+      errors.name = 'El nombre debe tener entre 2 y 100 caracteres.'
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) {
+      errors.email = 'Ingresa un correo válido de hasta 150 caracteres.'
+    }
+
+    if (createForm.password.length < 8 || createForm.password.length > 72) {
+      errors.password = 'La contraseña debe tener entre 8 y 72 caracteres.'
+    } else if (!/^(?=.*[A-Za-z])(?=.*\d).+$/.test(createForm.password)) {
+      errors.password = 'Incluye al menos una letra y un número.'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setCreateErrors(errors)
+      return
+    }
+
+    setSavingCreate(true)
+    setActionError('')
+    setNotice('')
+
+    adminCreateUser(token, { name, email, password: createForm.password, role: createForm.role })
+      .then((created) => {
+        setUsers((current) => [...current, created])
+        setNotice(`Cuenta de ${created.name} creada con el rol ${created.role}.`)
+        resetCreate()
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiRequestError) {
+          setCreateErrors(error.fieldErrors)
+        }
+
+        handleApiError(error, 'No se pudo crear la cuenta.')
+      })
+      .finally(() => setSavingCreate(false))
+  }
+
   if (!user) {
     return null
   }
@@ -341,6 +428,21 @@ export function AdminUsersPage() {
             <button className="refresh-button" type="button" onClick={reload} disabled={state === 'loading'}>
               {state === 'loading' ? 'Consultando…' : 'Actualizar'}
             </button>
+
+            {isSuperAdmin && (
+              <button
+                className="refresh-button refresh-button--primary"
+                type="button"
+                onClick={() => {
+                  setCreating((current) => !current)
+                  setCreateErrors({})
+                  setActionError('')
+                  setNotice('')
+                }}
+              >
+                {creating ? 'Cerrar' : 'Nueva cuenta'}
+              </button>
+            )}
           </div>
 
           <div className="admin-panel__title">
@@ -364,6 +466,95 @@ export function AdminUsersPage() {
               <strong>No se pudo completar la acción.</strong>
               <span>{actionError}</span>
             </div>
+          )}
+
+          {creating && (
+            <form className="user-editor" onSubmit={handleCreateSubmit} noValidate>
+              <div className="user-editor__head">
+                <div>
+                  <p className="eyebrow">Nueva cuenta</p>
+                  <h3>Crear usuario</h3>
+                </div>
+                <button className="text-button" type="button" onClick={resetCreate}>
+                  Cancelar
+                </button>
+              </div>
+
+              <div className="user-editor__grid">
+                <div className={`register-field${createErrors.name ? ' register-field--invalid' : ''}`}>
+                  <div className="register-field__label">
+                    <label htmlFor="create-name">Nombre</label>
+                  </div>
+                  <input
+                    id="create-name"
+                    name="name"
+                    type="text"
+                    value={createForm.name}
+                    onChange={handleCreateChange}
+                    aria-invalid={Boolean(createErrors.name)}
+                  />
+                  {createErrors.name && <p className="register-field__error">{createErrors.name}</p>}
+                </div>
+
+                <div className={`register-field${createErrors.email ? ' register-field--invalid' : ''}`}>
+                  <div className="register-field__label">
+                    <label htmlFor="create-email">Correo</label>
+                  </div>
+                  <input
+                    id="create-email"
+                    name="email"
+                    type="email"
+                    autoComplete="off"
+                    value={createForm.email}
+                    onChange={handleCreateChange}
+                    aria-invalid={Boolean(createErrors.email)}
+                  />
+                  {createErrors.email && <p className="register-field__error">{createErrors.email}</p>}
+                </div>
+
+                <div className={`register-field${createErrors.password ? ' register-field--invalid' : ''}`}>
+                  <div className="register-field__label">
+                    <label htmlFor="create-password">Contraseña inicial</label>
+                  </div>
+                  <input
+                    id="create-password"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={createForm.password}
+                    onChange={handleCreateChange}
+                    aria-invalid={Boolean(createErrors.password)}
+                  />
+                  {createErrors.password && (
+                    <p className="register-field__error">{createErrors.password}</p>
+                  )}
+                </div>
+
+                <div className={`register-field${createErrors.role ? ' register-field--invalid' : ''}`}>
+                  <div className="register-field__label">
+                    <label htmlFor="create-role">Rol</label>
+                  </div>
+                  <select
+                    id="create-role"
+                    name="role"
+                    value={createForm.role}
+                    onChange={handleCreateChange}
+                  >
+                    {ROLE_NAMES.map((role) => (
+                      <option key={role} value={role}>
+                        {role}
+                      </option>
+                    ))}
+                  </select>
+                  {createErrors.role && <p className="register-field__error">{createErrors.role}</p>}
+                </div>
+              </div>
+
+              <button className="submit-button" type="submit" disabled={savingCreate}>
+                <span>{savingCreate ? 'Creando…' : 'Crear cuenta'}</span>
+                <span aria-hidden="true">{savingCreate ? '··' : '→'}</span>
+              </button>
+            </form>
           )}
 
           {editing && (

@@ -61,6 +61,13 @@ public class ApiExceptionHandler {
         );
     }
 
+    @ExceptionHandler(InvalidPasswordException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPassword(InvalidPasswordException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_PASSWORD", exception.getMessage())
+        );
+    }
+
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleUserNotFound(UserNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
@@ -86,6 +93,34 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleTaskNotFound(TaskNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
                 ApiErrorResponse.of("TASK_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleCategoryNotFound(CategoryNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiErrorResponse.of("CATEGORY_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(GoalNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleGoalNotFound(GoalNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                ApiErrorResponse.of("GOAL_NOT_FOUND", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(InvalidGoalDatesException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidGoalDates(InvalidGoalDatesException exception) {
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.of("INVALID_GOAL_DATES", exception.getMessage())
+        );
+    }
+
+    @ExceptionHandler(DuplicateCategoryException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateCategory(DuplicateCategoryException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                ApiErrorResponse.of("DUPLICATE_CATEGORY", exception.getMessage())
         );
     }
 

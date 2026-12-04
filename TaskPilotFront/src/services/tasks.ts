@@ -6,11 +6,13 @@ export interface TaskInput {
   description: string
   dueDate: string
   priority: TaskPriority
+  categoryId: number | null
 }
 
 export interface TaskQuery {
   status?: TaskStatus
   priority?: TaskPriority
+  categoryId?: number
   search?: string
   page: number
   size: number
@@ -30,6 +32,10 @@ export async function fetchTasks(
 
   if (query.priority) {
     params.set('priority', query.priority)
+  }
+
+  if (query.categoryId) {
+    params.set('categoryId', String(query.categoryId))
   }
 
   if (query.search?.trim()) {

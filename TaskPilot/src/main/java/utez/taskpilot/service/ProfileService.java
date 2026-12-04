@@ -2,10 +2,13 @@ package utez.taskpilot.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
+import utez.taskpilot.dto.ChangePasswordRequest;
 import utez.taskpilot.dto.UpdateProfileRequest;
 import utez.taskpilot.dto.UserResponse;
 import utez.taskpilot.entity.User;
+import utez.taskpilot.exception.InvalidPasswordException;
 import utez.taskpilot.exception.UnauthorizedException;
 import utez.taskpilot.repository.UserRepository;
 
@@ -13,9 +16,11 @@ import utez.taskpilot.repository.UserRepository;
 public class ProfileService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public ProfileService(UserRepository userRepository) {
+    public ProfileService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -28,6 +33,18 @@ public class ProfileService {
         User user = findUser(userId);
         user.rename(request.name());
         return UserResponse.from(userRepository.saveAndFlush(user));
+    }
+
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = findUser(userId);
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidPasswordException();
+        }
+
+        user.changePasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.saveAndFlush(user);
     }
 
     private User findUser(Long userId) {
