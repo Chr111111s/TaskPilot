@@ -1,0 +1,11 @@
+* text=auto
+
+# Jenkins y los scripts de shell se ejecutan en Linux: forzar LF.
+Jenkinsfile text eol=lf
+mvnw text eol=lf
+*.sh text eol=lf
+
+# Docker y Compose toleran CRLF, pero LF evita problemas en el servidor.
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
