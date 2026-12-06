@@ -32,6 +32,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 | 24 | `feat: agregar calendario mensual de tareas` | API mensual por usuario y vista React seleccionable por día | Completado |
 | 25 | `feat: agregar manifest, service worker e indicador offline PWA` | Instalación PWA, caché estática y estado offline visible | Completado |
 | 26 | `test: ampliar pruebas frontend de módulos funcionales` | Recorrido E2E de tareas, categorías, metas, reportes, historial y calendario | Completado |
+| 27 | `chore: completar iconos PWA y documentar pendientes` | Iconos PNG 192/512, manifest, caché del service worker y estado de infraestructura | Completado |
 
 ## Flujo de ramas
 
@@ -44,6 +45,7 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - `feature/user-administration`: rama de perfil y administración de usuarios, creada a partir de `develop` después del merge de JWT.
 - `feature/tasks`: rama del CRUD de tareas, creada a partir de `develop` después del merge de administración de usuarios.
 - `feature/remaining-modules`: rama única progresiva para categorías, metas, analítica, seguridad, administración, documentación y pruebas E2E.
+- `feature/pending-functional-criteria`: rama para iconos PWA y documentación de pendientes, creada a partir de `develop`.
 
 
 ## Cierre funcional — módulos restantes
@@ -58,18 +60,20 @@ Registro progresivo de los cambios realizados en el repositorio. Cada entrada co
 - Creación administrativa de usuarios por SUPERADMIN con rol inicial.
 - OpenAPI/Swagger UI y endpoint público `/actuator/health`.
 - Pruebas E2E con Playwright para login, navegación autenticada y protección de rutas administrativas.
-- Calendario mensual por fecha límite y PWA con manifest, service worker e indicador offline.
+- Calendario mensual por fecha límite y PWA con manifest, iconos 192/512, service worker e indicador offline.
 
 ### Verificaciones
 
-- Backend: 98 pruebas integradas/inventadas según suite actual, todas sin fallos.
+- Backend: 98 pruebas automatizadas, todas sin fallos.
 - Frontend: `npm.cmd run lint` pasa.
 - Frontend: `npm.cmd run build` pasa.
 - Frontend E2E: `npm.cmd run test:e2e` pasa con 4 pruebas Chromium: login, PWA/offline, recorrido funcional y navegación protegida.
 
-### Fuera de alcance explícito
+### Pendiente de infraestructura
 
-No se implementaron Docker, HTTPS, Terraform, Jenkins ni EC2 en esta fase.
+No se implementaron Docker, HTTPS, Terraform, Jenkins, Nginx ni EC2 en esta fase. El flujo `develop -> test -> prod` tampoco se ha integrado por PR; `test` y `prod` siguen en el commit inicial.
+
+### Documentación versionada
 
 - Se versiona `TaskPilot_Personal_Especificacion_Completa.md` en la raíz del repositorio.
 - El documento reúne contexto, requisitos funcionales y no funcionales, arquitectura, API, DevOps y criterios de aceptación.
@@ -1010,24 +1014,20 @@ La barra superior incorpora el enlace **Tareas** para todas las sesiones.
 
 ## Estado actual y siguientes pasos
 
-El proyecto ya tiene seis cortes funcionales de extremo a extremo:
+El proyecto ya cubre los módulos funcionales, de seguridad y de PWA de la entrega:
 
-- Catálogo de roles: base de datos, API y pantalla.
-- Registro de usuarios: entidad, endpoint con BCrypt, validación y pantalla.
-- Autenticación: login, JWT, perfil autenticado, rutas protegidas y logout.
-- Perfil: consulta y edición del nombre con sesión persistente.
-- Administración: SUPERADMIN inicial, listado, edición, estado y roles.
-- Tareas: CRUD con propiedad por usuario, filtros, orden, paginación y tablero.
+- Catálogo de roles, registro, login JWT, perfil y administración de usuarios.
+- CRUD de tareas, categorías personales, catálogo global, metas, dashboard, reportes, historial y calendario.
+- PWA instalable con manifest, iconos PNG 192/512, service worker e indicador offline.
+- 98 pruebas backend, lint/build de frontend y pruebas E2E con Playwright.
 
-El registro público sigue abierto y asigna siempre `USER`. El catálogo de roles ya no es público: requiere una sesión válida. El logout es local porque el JWT es stateless. Ya existe autorización por rol en el backend, el sistema impide quedarse sin SUPERADMIN activo y cada usuario solo puede operar sus propias tareas.
+El catálogo global de categorías administrado por SUPERADMIN cubre el CRUD de catálogos principales de la app.
 
-Siguiente secuencia recomendada:
+Pendientes para cerrar la entrega:
 
-1. CRUD de categorías personales y catálogo global.
-2. Relación entre tareas y categorías.
-3. CRUD de metas y relación con tareas.
-4. Dashboard y “Mi día”.
-5. Reportes diario, semanal y mensual.
-6. Historial, calendario y estadísticas.
-7. Pruebas E2E con Playwright.
-8. Docker, Nginx, Jenkins, Terraform y despliegue en EC2.
+1. Dockerfiles y `docker-compose.yml` de producción.
+2. Terraform/IaC y despliegue en AWS EC2.
+3. Jenkins, webhooks y pipelines de test/prod.
+4. Nginx, HTTPS, DuckDNS y Certbot.
+5. Integración por PR `develop -> test -> prod`.
+6. Merge de la rama funcional actual (`feature/guided-goals-ux`) en `develop`.

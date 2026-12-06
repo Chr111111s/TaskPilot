@@ -20,7 +20,7 @@ Aplicación full-stack para organizar tareas personales, categorías, metas y an
 - Metas diarias, semanales y mensuales con progreso derivado de tareas asociadas.
 - Dashboard, reportes, historial paginado y calendario mensual.
 - OpenAPI/Swagger UI y health check.
-- PWA instalable con manifest, service worker y detección offline.
+- PWA instalable con manifest, iconos PNG 192/512, service worker y detección offline.
 - Pruebas backend y pruebas E2E con Playwright.
 
 ## Requisitos
@@ -108,8 +108,13 @@ npx.cmd playwright install chromium
 - `main`: línea principal.
 - `develop`: integración de entregas aprobadas.
 - `feature/*`: trabajo funcional progresivo.
-- `test` y `prod`: ramas previstas para etapas posteriores.
+- `test` y `prod`: ramas de despliegue. Actualmente apuntan al commit inicial; falta integrarlas por PR desde `develop`.
 
-## Alcance excluido
+## Pendiente de infraestructura
 
-Esta fase no implementa Docker, HTTPS, Terraform, Jenkins ni EC2.
+El despliegue todavía no forma parte de esta entrega:
+
+- Dockerfiles y `docker-compose.yml` de producción.
+- Terraform/IaC y despliegue en AWS EC2.
+- Jenkins, webhooks y pipelines de test/prod.
+- Nginx, HTTPS, DuckDNS y certificados con Certbot.
