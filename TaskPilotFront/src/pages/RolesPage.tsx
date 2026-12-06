@@ -65,7 +65,6 @@ export function RolesPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={isLoading ? 'Conectando' : isError ? 'API sin respuesta' : 'API en línea'}
-        endpoint="GET /api/v1/roles"
       />
 
       <main className="roles-layout">

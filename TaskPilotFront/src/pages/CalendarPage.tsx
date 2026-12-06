@@ -88,7 +88,6 @@ export function CalendarPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={state === 'loading' ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Calendario al día'}
-        endpoint="GET /api/v1/calendar"
       />
 
       <main className="admin-layout">

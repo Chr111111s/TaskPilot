@@ -8,17 +8,30 @@ interface TopBarProps {
   action?: ReactNode
   statusState?: StatusState
   statusLabel?: string
-  endpoint?: string
   user?: User | null
   onLogout?: () => void
 }
 
-function navClass(path: string): string {
-  const current = window.location.pathname.replace(/\/+$/, '') || '/'
-  return `topbar-nav__link${current === path ? ' is-active' : ''}`
+const secondaryPaths = [
+  '/categorias',
+  '/calendario',
+  '/reportes',
+  '/historial',
+  '/perfil',
+  '/admin/usuarios',
+]
+
+function currentPath(): string {
+  return window.location.pathname.replace(/\/+$/, '') || '/'
 }
 
-export function TopBar({ action, statusState, statusLabel, endpoint, user, onLogout }: TopBarProps) {
+function navClass(path: string): string {
+  return `topbar-nav__link${currentPath() === path ? ' is-active' : ''}`
+}
+
+export function TopBar({ action, statusState, statusLabel, user, onLogout }: TopBarProps) {
+  const moreIsActive = secondaryPaths.includes(currentPath())
+
   return (
     <header className="topbar">
       <AppLink className="wordmark" to="/" aria-label="TaskPilot, inicio">
@@ -31,32 +44,39 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
             <AppLink className={navClass('/')} to="/">
               Inicio
             </AppLink>
-            <AppLink className={navClass('/tareas')} to="/tareas">
-              Tareas
-            </AppLink>
-            <AppLink className={navClass('/categorias')} to="/categorias">
-              Categorías
-            </AppLink>
             <AppLink className={navClass('/metas')} to="/metas">
               Metas
             </AppLink>
-            <AppLink className={navClass('/reportes')} to="/reportes">
-              Reportes
+            <AppLink className={navClass('/tareas')} to="/tareas">
+              Tareas
             </AppLink>
-            <AppLink className={navClass('/historial')} to="/historial">
-              Historial
-            </AppLink>
-            <AppLink className={navClass('/calendario')} to="/calendario">
-              Calendario
-            </AppLink>
-            <AppLink className={navClass('/perfil')} to="/perfil">
-              Perfil
-            </AppLink>
-            {user.role !== 'USER' && (
-              <AppLink className={navClass('/admin/usuarios')} to="/admin/usuarios">
-                Usuarios
-              </AppLink>
-            )}
+            <details className="topbar-more">
+              <summary className={`topbar-nav__link${moreIsActive ? ' is-active' : ''}`}>
+                Más
+              </summary>
+              <div className="topbar-more__menu">
+                <AppLink className={navClass('/calendario')} to="/calendario">
+                  Calendario
+                </AppLink>
+                <AppLink className={navClass('/reportes')} to="/reportes">
+                  Reportes
+                </AppLink>
+                <AppLink className={navClass('/historial')} to="/historial">
+                  Historial
+                </AppLink>
+                <AppLink className={navClass('/categorias')} to="/categorias">
+                  Categorías
+                </AppLink>
+                <AppLink className={navClass('/perfil')} to="/perfil">
+                  Mi perfil
+                </AppLink>
+                {user.role !== 'USER' && (
+                  <AppLink className={navClass('/admin/usuarios')} to="/admin/usuarios">
+                    Usuarios
+                  </AppLink>
+                )}
+              </div>
+            </details>
           </nav>
         )}
 
@@ -66,9 +86,6 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
           <div className="topbar-session">
             <span className="topbar-session__identity">
               <strong>{user.name}</strong>
-              <span>
-                <b>{user.role}</b> · {user.email}
-              </span>
             </span>
             {onLogout && (
               <button className="topbar-logout" type="button" onClick={onLogout}>
@@ -82,12 +99,6 @@ export function TopBar({ action, statusState, statusLabel, endpoint, user, onLog
           <div className="topbar-status" aria-live="polite">
             <span className={`status-dot status-dot--${statusState}`} aria-hidden="true" />
             <span className="topbar-status__text">{statusLabel}</span>
-            {endpoint && (
-              <>
-                <span className="topbar-status__divider" aria-hidden="true" />
-                <span className="topbar-status__endpoint">{endpoint}</span>
-              </>
-            )}
           </div>
         )}
       </div>

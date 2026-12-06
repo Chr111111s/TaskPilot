@@ -129,7 +129,6 @@ export function RegisterPage() {
         }
         statusState="success"
         statusLabel="Registro abierto"
-        endpoint="POST /api/v1/auth/register"
       />
 
       <main className="register-layout">

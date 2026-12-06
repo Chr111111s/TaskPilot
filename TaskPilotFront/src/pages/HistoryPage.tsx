@@ -151,7 +151,6 @@ export function HistoryPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={loading ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Historial listo'}
-        endpoint="GET /api/v1/history"
       />
 
       <main className="admin-layout">

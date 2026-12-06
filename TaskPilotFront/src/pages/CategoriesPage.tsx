@@ -314,7 +314,6 @@ export function CategoriesPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={state === 'loading' ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Catálogo al día'}
-        endpoint="GET /api/v1/categories"
       />
 
       <main className="admin-layout">

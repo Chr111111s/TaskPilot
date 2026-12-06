@@ -109,7 +109,6 @@ export function LoginPage() {
         }
         statusState="success"
         statusLabel="Acceso JWT"
-        endpoint="POST /api/v1/auth/login"
       />
 
       <main className="register-layout login-layout">
