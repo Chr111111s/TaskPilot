@@ -360,7 +360,6 @@ export function AdminUsersPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={state === 'loading' ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Registro en línea'}
-        endpoint="GET /api/v1/admin/users"
       />
 
       <main className="admin-layout">

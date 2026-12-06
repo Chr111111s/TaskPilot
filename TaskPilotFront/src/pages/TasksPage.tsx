@@ -408,19 +408,18 @@ export function TasksPage() {
         user={user}
         onLogout={logout}
         statusState={state}
-        statusLabel={state === 'loading' ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Tareas al día'}
-        endpoint="GET /api/v1/tasks"
+        statusLabel={state === 'loading' ? 'Cargando' : state === 'error' ? 'No disponible' : 'Listo'}
       />
 
       <main className="tasks-layout">
         <section className="admin-head" aria-labelledby="tasks-title">
           <div>
-            <p className="eyebrow">Productividad / Tareas</p>
+            <p className="eyebrow">Un paso a la vez</p>
             <h1 className="admin-title" id="tasks-title">
               Tu <span>lista</span> de tareas
             </h1>
             <p className="lede">
-              Crea, prioriza y cierra tus tareas. Cada cuenta ve únicamente su propio tablero.
+              Organiza tareas independientes o agrégalas directamente desde una meta para ver su avance.
             </p>
           </div>
 
@@ -530,7 +529,7 @@ export function TasksPage() {
             </div>
 
             <button className="submit-button tasks-new" type="button" onClick={openCreate}>
-              <span>Nueva tarea</span>
+              <span>Crear una tarea</span>
               <span aria-hidden="true">+</span>
             </button>
           </div>
@@ -811,7 +810,7 @@ export function TasksPage() {
 
       <footer className="page-footer">
         <span>TaskPilot Personal</span>
-        <span>{`Sesión ${user.role} · tablero de tareas`}</span>
+        <span>Tareas personales</span>
       </footer>
     </div>
   )

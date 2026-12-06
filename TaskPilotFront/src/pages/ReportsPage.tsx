@@ -187,7 +187,6 @@ export function ReportsPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={loading ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Reporte listo'}
-        endpoint="GET /api/v1/reports"
       />
 
       <main className="admin-layout">

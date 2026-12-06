@@ -62,16 +62,6 @@
   animation: blink 1.2s ease-in-out infinite;
 }
 
-.topbar-status__divider {
-  width: 1px;
-  height: 14px;
-  background: rgba(237, 242, 239, 0.25);
-}
-
-.topbar-status__endpoint {
-  color: #9fb8b2;
-}
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -115,20 +105,6 @@
   font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-
-.topbar-session__identity span {
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: 0.54rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #9fb8b2;
-}
-
-.topbar-session__identity b {
-  color: var(--signal);
-  font-weight: 600;
 }
 
 .topbar-logout {
@@ -1167,7 +1143,8 @@ h1 span {
 .topbar-nav {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .topbar-nav__link {
@@ -1190,6 +1167,52 @@ h1 span {
 
 .topbar-nav__link.is-active {
   border-color: var(--signal);
+  color: var(--signal);
+}
+
+.topbar-more {
+  position: relative;
+}
+
+.topbar-more > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.topbar-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.topbar-more > summary::after {
+  content: '⌄';
+  margin-left: 5px;
+  color: var(--signal);
+}
+
+.topbar-more__menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 12px);
+  right: 0;
+  display: grid;
+  min-width: 180px;
+  padding: 8px;
+  border: 1px solid rgba(237, 242, 239, 0.2);
+  background: var(--ink);
+  box-shadow: 0 16px 30px -20px rgba(0, 0, 0, 0.8);
+}
+
+.topbar-more__menu .topbar-nav__link {
+  padding: 10px 12px;
+  border: 0;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 0.76rem;
+}
+
+.topbar-more__menu .topbar-nav__link:hover,
+.topbar-more__menu .topbar-nav__link.is-active {
+  background: rgba(237, 242, 239, 0.08);
   color: var(--signal);
 }
 
@@ -2113,6 +2136,14 @@ h1 span {
 }
 
 @media (max-width: 860px) {
+  .goal-task-composer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .goal-task-composer__title {
+    grid-column: 1 / -1;
+  }
+
   .task-editor__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2660,6 +2691,105 @@ h1 span {
   color: var(--ink);
   font-family: var(--body);
   font-size: 0.84rem;
+}
+
+.goal-add-task {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  padding: 9px 12px;
+  border: 1px solid var(--teal);
+  background: #e3efec;
+  color: var(--teal);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.goal-add-task:hover {
+  background: var(--teal);
+  color: #fff;
+}
+
+.goal-add-task span {
+  font-size: 1.15rem;
+  line-height: 0.8;
+}
+
+.goal-task-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(150px, 0.8fr) minmax(120px, 0.6fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.goal-task-composer label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.goal-task-composer label > span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.goal-task-composer input,
+.goal-task-composer select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.goal-task-composer__title {
+  grid-column: span 1;
+}
+
+.goal-task-composer__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+.goal-task-composer__actions .submit-button {
+  width: auto;
+  min-width: min(100%, 260px);
+  padding: 10px 13px;
+  font-size: 0.58rem;
+}
+
+.goal-task-composer__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--danger);
+}
+
+.goal-existing-task {
+  padding-top: 2px;
+}
+
+.goal-existing-task summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+
+.goal-existing-task[open] .goal-associate {
+  margin-top: 10px;
 }
 
 .status-chip--goal-ACTIVE span {
@@ -3460,18 +3590,28 @@ h1 span {
     text-align: left;
   }
 
-  .topbar-status__endpoint,
-  .topbar-status__divider {
-    display: none;
-  }
-
   .topbar-nav {
     order: 3;
     width: 100%;
     justify-content: flex-start;
-    gap: 16px;
+    gap: 14px;
     padding-top: 10px;
     border-top: 1px solid rgba(237, 242, 239, 0.18);
+  }
+
+  .topbar-more__menu {
+    right: auto;
+    left: 0;
+  }
+
+  .goal-task-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .goal-task-composer__title,
+  .goal-task-composer__actions,
+  .goal-task-composer__error {
+    grid-column: 1;
   }
 
   h1,

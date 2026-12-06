@@ -10,8 +10,12 @@ const user = {
 }
 
 async function mockApi(page: import('@playwright/test').Page) {
+  let savedGoal: Record<string, unknown> | null = null
+  let savedTask: Record<string, unknown> | null = null
+
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
+    const method = route.request().method()
 
     if (url.pathname === '/api/v1/auth/me') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
@@ -47,6 +51,54 @@ async function mockApi(page: import('@playwright/test').Page) {
           monthlyGoals: [],
         }),
       })
+      return
+    }
+
+    if (url.pathname === '/api/v1/goals' && method === 'POST') {
+      const input = route.request().postDataJSON() as Record<string, unknown>
+      savedGoal = {
+        id: 8,
+        ...input,
+        description: input.description || null,
+        status: 'ACTIVE',
+        completedAt: null,
+        progress: 0,
+        totalTasks: 0,
+        completedTasks: 0,
+        overdue: false,
+        tasks: [],
+        createdAt: '2026-12-04T12:00:00Z',
+        updatedAt: '2026-12-04T12:00:00Z',
+      }
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(savedGoal) })
+      return
+    }
+
+    if (url.pathname === '/api/v1/goals' && method === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedGoal ? [savedGoal] : []) })
+      return
+    }
+
+    if (url.pathname.match(/^\/api\/v1\/goals\/\d+\/tasks\/\d+$/) && method === 'POST') {
+      const goal = savedGoal as (Record<string, unknown> & { tasks: Record<string, unknown>[] }) | null
+      if (goal && savedTask) {
+        savedGoal = {
+          ...goal,
+          tasks: [{
+            id: savedTask.id,
+            title: savedTask.title,
+            status: savedTask.status,
+            priority: savedTask.priority,
+            dueDate: savedTask.dueDate,
+          }],
+          totalTasks: 1,
+          completedTasks: 0,
+          progress: 0,
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(savedGoal) })
+      } else {
+        await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' })
+      }
       return
     }
 
@@ -87,6 +139,22 @@ async function mockApi(page: import('@playwright/test').Page) {
     }
 
     if (url.pathname === '/api/v1/tasks') {
+      if (method === 'POST') {
+        const input = route.request().postDataJSON() as Record<string, unknown>
+        savedTask = {
+          id: 15,
+          ...input,
+          dueDate: input.dueDate || null,
+          status: 'PENDING',
+          category: null,
+          completedAt: null,
+          createdAt: '2026-12-04T12:00:00Z',
+          updatedAt: '2026-12-04T12:00:00Z',
+        }
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(savedTask) })
+        return
+      }
+
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -177,5 +245,23 @@ test('protected dashboard and navigation work for authenticated user', async ({ 
 
   await page.goto('/admin/usuarios')
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByText('Sesión USER')).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByText('Tu espacio de trabajo')).toBeVisible()
+})
+
+test('a task can be created from a goal and is linked automatically', async ({ page }) => {
+  await mockApi(page)
+  await authenticate(page)
+  await page.goto('/metas')
+
+  await page.getByRole('button', { name: /Crear una meta/ }).click()
+  await page.getByLabel('Nombre de la meta *').fill('Terminar el curso')
+  await page.getByRole('button', { name: /Crear meta y continuar/ }).click()
+
+  await expect(page.getByLabel('Nombre de la tarea')).toBeVisible()
+  await page.getByLabel('Nombre de la tarea').fill('Leer el primer capítulo')
+  await page.getByRole('button', { name: /Crear y agregar a esta meta/ }).click()
+
+  await expect(page.getByRole('status')).toContainText('Tarea “Leer el primer capítulo” agregada a “Terminar el curso”.')
+  await expect(page.getByText('Leer el primer capítulo', { exact: true })).toBeVisible()
+  await expect(page.getByText('0 de 1 completadas')).toBeVisible()
 })

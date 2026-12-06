@@ -112,28 +112,38 @@ export function DashboardPage() {
         user={user}
         onLogout={logout}
         statusState={state}
-        statusLabel={loading ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Panel al día'}
-        endpoint="GET /api/v1/dashboard"
+        statusLabel={loading ? 'Cargando' : state === 'error' ? 'No disponible' : 'Listo'}
       />
 
       <main className="dashboard-layout">
         <section className="dash-hero" aria-labelledby="dashboard-title">
           <div>
-            <p className="eyebrow">{data ? formatLongDate(data.date) : 'Mi día'}</p>
+            <p className="eyebrow">{data ? formatLongDate(data.date) : 'Tu espacio de trabajo'}</p>
             <h1 className="admin-title" id="dashboard-title">
               Hola, <span>{firstName}</span>
             </h1>
             <p className="lede">
-              Este es el pulso de tu día: tareas programadas, prioridades y el avance de tus metas
-              activas.
+              Organiza tus metas, divídelas en tareas y avanza paso a paso. Aquí tienes lo que sigue.
             </p>
             <div className="dash-quick">
-              <AppLink className="submit-button dash-quick__button" to="/tareas">
-                <span>Crear tarea</span>
+              <AppLink
+                className="submit-button dash-quick__button"
+                to={data && data.weeklyGoals.length + data.monthlyGoals.length > 0 ? '/tareas' : '/metas'}
+              >
+                <span>
+                  {data && data.weeklyGoals.length + data.monthlyGoals.length > 0
+                    ? 'Crear una tarea'
+                    : 'Crear mi primera meta'}
+                </span>
                 <span aria-hidden="true">→</span>
               </AppLink>
-              <AppLink className="text-button dash-quick__link" to="/metas">
-                Crear meta
+              <AppLink
+                className="text-button dash-quick__link"
+                to={data && data.weeklyGoals.length + data.monthlyGoals.length > 0 ? '/metas' : '/tareas'}
+              >
+                {data && data.weeklyGoals.length + data.monthlyGoals.length > 0
+                  ? 'Ver mis metas'
+                  : 'Crear una tarea independiente'}
               </AppLink>
             </div>
           </div>
@@ -251,8 +261,10 @@ export function DashboardPage() {
                 {!loading && data && data.weeklyGoals.length === 0 && data.monthlyGoals.length === 0 && (
                   <div className="dash-empty">
                     <p className="state-panel__code">Sin metas</p>
-                    <h3>Aún no tienes metas activas</h3>
-                    <p>Define una meta semanal o mensual y asóciale tareas.</p>
+                    <h3>Aún no tienes metas</h3>
+                    <p>
+                      Empieza por elegir algo que quieras lograr. Después podrás agregar tareas como pasos para avanzar.
+                    </p>
                     <AppLink className="retry-button" to="/metas">
                       Crear meta
                     </AppLink>
@@ -277,7 +289,7 @@ export function DashboardPage() {
 
       <footer className="page-footer">
         <span>TaskPilot Personal</span>
-        <span>{`Sesión ${user.role} · mi día`}</span>
+        <span>Tu espacio de trabajo</span>
       </footer>
     </div>
   )

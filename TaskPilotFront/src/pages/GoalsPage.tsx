@@ -18,7 +18,7 @@ import {
   fetchGoals,
   updateGoal,
 } from '../services/goals'
-import { fetchTasks } from '../services/tasks'
+import { createTask, fetchTasks } from '../services/tasks'
 import {
   GOAL_PERIOD_LABELS,
   GOAL_PERIODS,
@@ -29,7 +29,7 @@ import {
   type GoalPeriod,
   type GoalStatus,
 } from '../types/goal'
-import { TASK_STATUS_LABELS, type Task } from '../types/task'
+import { TASK_STATUS_LABELS, type Task, type TaskPriority } from '../types/task'
 
 type LoadState = 'loading' | 'success' | 'error'
 
@@ -97,6 +97,13 @@ export function GoalsPage() {
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [taskSelection, setTaskSelection] = useState<Record<number, number | ''>>({})
+  const [taskComposerGoalId, setTaskComposerGoalId] = useState<number | null>(null)
+  const [goalTaskTitle, setGoalTaskTitle] = useState('')
+  const [goalTaskDueDate, setGoalTaskDueDate] = useState('')
+  const [goalTaskPriority, setGoalTaskPriority] = useState<TaskPriority>('MEDIUM')
+  const [goalTaskError, setGoalTaskError] = useState('')
+  const [creatingGoalTask, setCreatingGoalTask] = useState(false)
+  const [unlinkedTask, setUnlinkedTask] = useState<{ goalId: number; taskId: number; title: string } | null>(null)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
 
@@ -290,6 +297,13 @@ export function GoalsPage() {
             : [...current, saved]
         })
         setNotice(editor.goal ? `Meta “${saved.title}” actualizada.` : `Meta “${saved.title}” creada.`)
+        if (!editor.goal) {
+          setFilterStatus('ALL')
+          setTaskComposerGoalId(saved.id)
+          setGoalTaskTitle('')
+          setGoalTaskDueDate('')
+          setGoalTaskPriority('MEDIUM')
+        }
         setEditor(null)
       })
       .catch((error: unknown) => {
@@ -381,6 +395,80 @@ export function GoalsPage() {
       .finally(() => setBusyId(null))
   }
 
+  function openTaskComposer(goalId: number) {
+    setTaskComposerGoalId(goalId)
+    setGoalTaskTitle('')
+    setGoalTaskDueDate('')
+    setGoalTaskPriority('MEDIUM')
+    setGoalTaskError('')
+    setUnlinkedTask(null)
+  }
+
+  async function handleCreateGoalTask(goal: Goal) {
+    const title = goalTaskTitle.trim()
+    if (!token || title.length < 2) {
+      setGoalTaskError('Escribe un nombre de al menos 2 caracteres.')
+      return
+    }
+
+    setCreatingGoalTask(true)
+    setGoalTaskError('')
+    setActionError('')
+
+    let task: Task
+    try {
+      task = await createTask(token, {
+        title,
+        description: '',
+        dueDate: goalTaskDueDate,
+        priority: goalTaskPriority,
+        categoryId: null,
+      })
+      setTasks((current) => [task, ...current])
+    } catch (error: unknown) {
+      handleApiError(error, 'No se pudo crear la tarea.')
+      setCreatingGoalTask(false)
+      return
+    }
+
+    try {
+      const updated = await associateTask(token, goal.id, task.id)
+      replaceGoal(updated)
+      setTaskComposerGoalId(null)
+      setGoalTaskTitle('')
+      setNotice(`Tarea “${task.title}” agregada a “${goal.title}”.`)
+    } catch (error: unknown) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        logout()
+      } else {
+        setUnlinkedTask({ goalId: goal.id, taskId: task.id, title: task.title })
+        setGoalTaskError('La tarea se creó, pero no se pudo vincular. Puedes intentarlo de nuevo.')
+      }
+    } finally {
+      setCreatingGoalTask(false)
+    }
+  }
+
+  async function retryLinkGoalTask() {
+    if (!token || !unlinkedTask) {
+      return
+    }
+
+    setCreatingGoalTask(true)
+    setGoalTaskError('')
+    try {
+      const updated = await associateTask(token, unlinkedTask.goalId, unlinkedTask.taskId)
+      replaceGoal(updated)
+      setNotice(`Tarea “${unlinkedTask.title}” vinculada a la meta.`)
+      setUnlinkedTask(null)
+      setTaskComposerGoalId(null)
+    } catch (error: unknown) {
+      handleApiError(error, 'No se pudo vincular la tarea. Inténtalo de nuevo.')
+    } finally {
+      setCreatingGoalTask(false)
+    }
+  }
+
   if (!user) {
     return null
   }
@@ -392,19 +480,18 @@ export function GoalsPage() {
         onLogout={logout}
         statusState={state}
         statusLabel={state === 'loading' ? 'Consultando' : state === 'error' ? 'Sin respuesta' : 'Metas al día'}
-        endpoint="GET /api/v1/goals"
       />
 
       <main className="admin-layout">
         <section className="admin-head" aria-labelledby="goals-page-title">
           <div>
-            <p className="eyebrow">Enfoque / Metas</p>
+            <p className="eyebrow">Organiza lo que quieres lograr</p>
             <h1 className="admin-title" id="goals-page-title">
               Metas <span>por periodo</span>
             </h1>
             <p className="lede">
-              Define metas diarias, semanales o mensuales, asígnales tareas y sigue su avance a
-              medida que completas tu trabajo.
+              Elige un objetivo y conviértelo en pasos concretos. Puedes agregar tareas aquí o
+              crearlas por separado cuando lo necesites.
             </p>
           </div>
 
@@ -457,7 +544,7 @@ export function GoalsPage() {
             </label>
 
             <button className="submit-button tasks-new" type="button" onClick={openCreate}>
-              <span>Nueva meta</span>
+              <span>Crear una meta</span>
               <span aria-hidden="true">+</span>
             </button>
           </div>
@@ -485,8 +572,8 @@ export function GoalsPage() {
             <form className="user-editor goal-editor" onSubmit={handleSubmit} noValidate>
               <div className="user-editor__head">
                 <div>
-                  <p className="eyebrow">{editor.goal ? 'Editando meta' : 'Nueva meta'}</p>
-                  <h3>{editor.goal?.title ?? 'Define el objetivo y su periodo'}</h3>
+                  <p className="eyebrow">{editor.goal ? 'Editar meta' : 'Nueva meta'}</p>
+                  <h3>{editor.goal?.title ?? '¿Qué quieres lograr?'}</h3>
                 </div>
                 <button className="text-button" type="button" onClick={closeEditor}>
                   Cancelar
@@ -496,7 +583,7 @@ export function GoalsPage() {
               <div className="goal-editor__grid">
                 <div className={`register-field${formErrors.title ? ' register-field--invalid' : ''}`}>
                   <div className="register-field__label">
-                    <label htmlFor="goal-title">Título *</label>
+                    <label htmlFor="goal-title">Nombre de la meta *</label>
                   </div>
                   <input
                     id="goal-title"
@@ -512,7 +599,7 @@ export function GoalsPage() {
 
                 <div className="register-field">
                   <div className="register-field__label">
-                    <label htmlFor="goal-period">Periodo</label>
+                    <label htmlFor="goal-period">¿En cuánto tiempo?</label>
                   </div>
                   <select
                     id="goal-period"
@@ -530,7 +617,7 @@ export function GoalsPage() {
 
                 <div className={`register-field${formErrors.startDate ? ' register-field--invalid' : ''}`}>
                   <div className="register-field__label">
-                    <label htmlFor="goal-start">Inicio</label>
+                    <label htmlFor="goal-start">Empieza</label>
                   </div>
                   <input
                     id="goal-start"
@@ -543,7 +630,7 @@ export function GoalsPage() {
 
                 <div className={`register-field${formErrors.endDate ? ' register-field--invalid' : ''}`}>
                   <div className="register-field__label">
-                    <label htmlFor="goal-end">Fin</label>
+                    <label htmlFor="goal-end">Fecha objetivo</label>
                   </div>
                   <input
                     id="goal-end"
@@ -557,7 +644,7 @@ export function GoalsPage() {
 
                 <div className={`register-field goal-editor__description${formErrors.description ? ' register-field--invalid' : ''}`}>
                   <div className="register-field__label">
-                    <label htmlFor="goal-description">Descripción</label>
+                    <label htmlFor="goal-description">Detalles (opcional)</label>
                   </div>
                   <textarea
                     id="goal-description"
@@ -566,7 +653,7 @@ export function GoalsPage() {
                     onChange={handleChange}
                     rows={3}
                     maxLength={1000}
-                    placeholder="Qué quieres lograr y cómo lo medirás"
+                    placeholder="Describe brevemente qué significa completar esta meta"
                   />
                   {formErrors.description && (
                     <p className="register-field__error">{formErrors.description}</p>
@@ -575,7 +662,7 @@ export function GoalsPage() {
               </div>
 
               <button className="submit-button" type="submit" disabled={saving}>
-                <span>{saving ? 'Guardando…' : editor.goal ? 'Guardar cambios' : 'Crear meta'}</span>
+                <span>{saving ? 'Guardando…' : editor.goal ? 'Guardar cambios' : 'Crear meta y continuar'}</span>
                 <span aria-hidden="true">{saving ? '··' : '→'}</span>
               </button>
             </form>
@@ -656,7 +743,7 @@ export function GoalsPage() {
                       <div className="progress-track">
                         <span style={{ width: `${goal.progress}%` }} />
                       </div>
-                      <span>{goal.progress}%</span>
+                      <span>{goal.totalTasks === 0 ? 'Sin tareas todavía' : `${goal.progress}%`}</span>
                     </div>
 
                     <div className="goal-card__status">
@@ -675,15 +762,17 @@ export function GoalsPage() {
 
                     <div className="goal-tasks">
                       <div className="goal-tasks__head">
-                        <h4>Tareas asociadas</h4>
+                        <h4>Pasos para lograrlo</h4>
                         <span>
-                          {goal.completedTasks}/{goal.totalTasks} completadas
+                          {goal.totalTasks === 0
+                            ? 'Aún sin pasos'
+                            : `${goal.completedTasks} de ${goal.totalTasks} completadas`}
                         </span>
                       </div>
 
                       {goal.tasks.length === 0 && (
                         <p className="goal-tasks__empty">
-                          Sin tareas todavía. Asocia una para calcular el avance automáticamente.
+                          Divide tu meta en tareas pequeñas. Al completarlas, verás avanzar esta meta.
                         </p>
                       )}
 
@@ -712,36 +801,130 @@ export function GoalsPage() {
                         </ul>
                       )}
 
-                      <div className="goal-associate">
-                        <select
-                          aria-label={`Tarea para asociar a ${goal.title}`}
-                          value={taskSelection[goal.id] ?? ''}
-                          onChange={(event) =>
-                            setTaskSelection((current) => ({
-                              ...current,
-                              [goal.id]: event.target.value ? Number(event.target.value) : '',
-                            }))
-                          }
-                          disabled={busy || availableTasks.length === 0}
+                      {taskComposerGoalId === goal.id ? (
+                        <form
+                          className="goal-task-composer"
+                          onSubmit={(event) => {
+                            event.preventDefault()
+                            void handleCreateGoalTask(goal)
+                          }}
                         >
-                          <option value="">
-                            {availableTasks.length === 0 ? 'No hay tareas disponibles' : 'Elegir tarea…'}
-                          </option>
-                          {availableTasks.map((task) => (
-                            <option key={task.id} value={task.id}>
-                              {task.title}
-                            </option>
-                          ))}
-                        </select>
+                          <label className="goal-task-composer__title">
+                            <span>Nombre de la tarea</span>
+                            <input
+                              autoFocus
+                              value={goalTaskTitle}
+                              onChange={(event) => setGoalTaskTitle(event.target.value)}
+                              placeholder="Ej. Leer el primer capítulo"
+                              maxLength={150}
+                              disabled={creatingGoalTask}
+                            />
+                          </label>
+                          <label>
+                            <span>Fecha límite (opcional)</span>
+                            <input
+                              type="date"
+                              value={goalTaskDueDate}
+                              onChange={(event) => setGoalTaskDueDate(event.target.value)}
+                              disabled={creatingGoalTask}
+                            />
+                          </label>
+                          <label>
+                            <span>Prioridad</span>
+                            <select
+                              value={goalTaskPriority}
+                              onChange={(event) => setGoalTaskPriority(event.target.value as TaskPriority)}
+                              disabled={creatingGoalTask}
+                            >
+                              <option value="LOW">Baja</option>
+                              <option value="MEDIUM">Media</option>
+                              <option value="HIGH">Alta</option>
+                            </select>
+                          </label>
+                          <div className="goal-task-composer__actions">
+                            <button
+                              className="submit-button"
+                              type="submit"
+                              disabled={creatingGoalTask || unlinkedTask?.goalId === goal.id}
+                            >
+                              <span>
+                                {creatingGoalTask
+                                  ? 'Guardando…'
+                                  : unlinkedTask?.goalId === goal.id
+                                    ? 'Tarea creada'
+                                    : 'Crear y agregar a esta meta'}
+                              </span>
+                              <span aria-hidden="true">→</span>
+                            </button>
+                            <button
+                              className="text-button"
+                              type="button"
+                              onClick={() => {
+                                setTaskComposerGoalId(null)
+                                setGoalTaskError('')
+                              }}
+                              disabled={creatingGoalTask}
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                          {goalTaskError && (
+                            <p className="goal-task-composer__error" role="alert">{goalTaskError}</p>
+                          )}
+                          {unlinkedTask && unlinkedTask.goalId === goal.id && (
+                            <button
+                              className="row-action"
+                              type="button"
+                              onClick={() => void retryLinkGoalTask()}
+                              disabled={creatingGoalTask}
+                            >
+                              Reintentar agregar a la meta
+                            </button>
+                          )}
+                        </form>
+                      ) : (
                         <button
-                          className="row-action"
+                          className="goal-add-task"
                           type="button"
-                          onClick={() => handleAssociate(goal)}
-                          disabled={busy || !taskSelection[goal.id]}
+                          onClick={() => openTaskComposer(goal.id)}
                         >
-                          Asociar
+                          <span aria-hidden="true">+</span> Agregar una tarea a esta meta
                         </button>
-                      </div>
+                      )}
+
+                      <details className="goal-existing-task">
+                        <summary>¿Ya tienes una tarea creada?</summary>
+                        <div className="goal-associate">
+                          <select
+                            aria-label={`Tarea para agregar a ${goal.title}`}
+                            value={taskSelection[goal.id] ?? ''}
+                            onChange={(event) =>
+                              setTaskSelection((current) => ({
+                                ...current,
+                                [goal.id]: event.target.value ? Number(event.target.value) : '',
+                              }))
+                            }
+                            disabled={busy || availableTasks.length === 0}
+                          >
+                            <option value="">
+                              {availableTasks.length === 0 ? 'No hay otras tareas disponibles' : 'Elige una tarea'}
+                            </option>
+                            {availableTasks.map((task) => (
+                              <option key={task.id} value={task.id}>
+                                {task.title}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            className="row-action"
+                            type="button"
+                            onClick={() => handleAssociate(goal)}
+                            disabled={busy || !taskSelection[goal.id]}
+                          >
+                            Agregar tarea
+                          </button>
+                        </div>
+                      </details>
                     </div>
                   </li>
                 )
@@ -753,7 +936,7 @@ export function GoalsPage() {
 
       <footer className="page-footer">
         <span>TaskPilot Personal</span>
-        <span>{`Sesión ${user.role} · metas`}</span>
+        <span>Metas personales</span>
       </footer>
     </div>
   )
