@@ -3,32 +3,40 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
-    parameters {
-        string(name: 'IMAGE_TAG', defaultValue: 'latest', description: 'Tag de las imagenes taskpilot-backend y taskpilot-frontend')
-        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Levantar la aplicacion con docker compose en este servidor')
-    }
-
     environment {
-        COMPOSE_PROJECT_NAME = 'taskpilot'
-        COMPOSE_FILE = 'docker-compose.yml'
-        IMAGE_TAG = "${params.IMAGE_TAG}"
+        IMAGE_TAG = "test-${BUILD_NUMBER}"
     }
 
     stages {
+        stage('Backend: pruebas') {
+            options {
+                timeout(time: 8, unit: 'MINUTES')
+            }
+            environment {
+                JAVA_HOME = '/usr/lib/jvm/java-25-openjdk-amd64'
+            }
+            steps {
+                dir('TaskPilot') {
+                    sh 'chmod +x mvnw && ./mvnw -B test'
+                }
+            }
+        }
+
         stage('Frontend: lint y build') {
             steps {
                 dir('TaskPilotFront') {
-                    sh 'npm ci'
+                    sh 'npm ci --no-audit --no-fund'
                     sh 'npm run lint'
                     sh 'npm run build'
                 }
             }
         }
 
-        stage('Docker: construir imagenes') {
+        stage('Docker: construir imagenes de prueba') {
             steps {
                 sh 'docker build -t taskpilot-backend:${IMAGE_TAG} ./TaskPilot'
                 sh 'docker build --build-arg VITE_API_BASE_URL=/api/v1 -t taskpilot-frontend:${IMAGE_TAG} ./TaskPilotFront'
@@ -41,35 +49,21 @@ pipeline {
                     DB_PASSWORD=ci \
                     MYSQL_ROOT_PASSWORD=ci \
                     JWT_SECRET=ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci \
-                    docker compose -f ${COMPOSE_FILE} config -q
+                    docker compose -f docker-compose.yml config -q
                 '''
-            }
-        }
-
-        stage('Desplegar') {
-            when {
-                expression { params.DEPLOY }
-            }
-            steps {
-                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
-                    sh '''
-                        docker compose \
-                            -p ${COMPOSE_PROJECT_NAME} \
-                            -f ${COMPOSE_FILE} \
-                            --env-file "$TASKPILOT_ENV" \
-                            up -d --build --remove-orphans
-                    '''
-                }
             }
         }
     }
 
     post {
+        always {
+            junit allowEmptyResults: true, testResults: 'TaskPilot/target/surefire-reports/*.xml'
+        }
         success {
-            echo 'Pipeline de TaskPilot finalizado correctamente.'
+            echo 'Pipeline de pruebas de TaskPilot finalizado correctamente.'
         }
         failure {
-            echo 'El pipeline fallo. Revisa los logs de las etapas.'
+            echo 'El pipeline de pruebas de TaskPilot fallo. Revisa las etapas y reportes.'
         }
     }
 }
