@@ -24,10 +24,10 @@ pipeline {
                     sh '''
                         chmod +x mvnw
                         docker run --rm \
-                            --memory=512m \
-                            --memory-swap=640m \
+                            --memory=640m \
+                            --memory-swap=768m \
                             --cpus=1 \
-                            -e MAVEN_OPTS="-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:ActiveProcessorCount=2" \
+                            -e MAVEN_OPTS="-Xms64m -Xmx256m -XX:MaxMetaspaceSize=256m -XX:ActiveProcessorCount=2" \
                             -v "$WORKSPACE/TaskPilot:/workspace" \
                             -v "$HOME/.m2:/root/.m2" \
                             -w /workspace \
