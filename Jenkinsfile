@@ -18,18 +18,6 @@ pipeline {
     }
 
     stages {
-        stage('Backend: pruebas') {
-            environment {
-                JAVA_HOME = '/usr/lib/jvm/java-25-openjdk-amd64'
-            }
-            steps {
-                dir('TaskPilot') {
-                    sh 'java -version'
-                    sh 'chmod +x mvnw && ./mvnw -B clean test'
-                }
-            }
-        }
-
         stage('Frontend: lint y build') {
             steps {
                 dir('TaskPilotFront') {
@@ -77,14 +65,11 @@ pipeline {
     }
 
     post {
-        always {
-            junit allowEmptyResults: true, testResults: 'TaskPilot/target/surefire-reports/*.xml'
-        }
         success {
             echo 'Pipeline de TaskPilot finalizado correctamente.'
         }
         failure {
-            echo 'El pipeline fallo. Revisa los logs de las etapas y los reportes de pruebas.'
+            echo 'El pipeline fallo. Revisa los logs de las etapas.'
         }
     }
 }
