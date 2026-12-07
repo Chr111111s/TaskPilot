@@ -51,7 +51,7 @@ pipeline {
                     sh '''
                         docker compose \
                             --project-name taskpilot \
-                            --file docker-compose.yml \
+                            --file docker-compose.prod.yml \
                             --env-file "$TASKPILOT_ENV" \
                             config -q
                     '''
@@ -72,7 +72,7 @@ pipeline {
                     sh '''
                         docker compose \
                             --project-name taskpilot \
-                            --file docker-compose.yml \
+                            --file docker-compose.prod.yml \
                             --env-file "$TASKPILOT_ENV" \
                             up -d --build --remove-orphans --wait --wait-timeout 180
                     '''
