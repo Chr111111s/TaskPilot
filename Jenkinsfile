@@ -14,14 +14,26 @@ pipeline {
     stages {
         stage('Backend: pruebas') {
             options {
-                timeout(time: 8, unit: 'MINUTES')
+                timeout(time: 4, unit: 'MINUTES')
             }
             environment {
                 JAVA_HOME = '/usr/lib/jvm/java-25-openjdk-amd64'
             }
             steps {
                 dir('TaskPilot') {
-                    sh 'chmod +x mvnw && ./mvnw -B test'
+                    sh '''
+                        chmod +x mvnw
+                        docker run --rm \
+                            --memory=512m \
+                            --memory-swap=640m \
+                            --cpus=1 \
+                            -e MAVEN_OPTS="-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:ActiveProcessorCount=2" \
+                            -v "$WORKSPACE/TaskPilot:/workspace" \
+                            -v "$HOME/.m2:/root/.m2" \
+                            -w /workspace \
+                            maven:3.9-eclipse-temurin-25 \
+                            ./mvnw -B -DforkCount=0 test
+                    '''
                 }
             }
         }
