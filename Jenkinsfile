@@ -19,8 +19,12 @@ pipeline {
 
     stages {
         stage('Backend: pruebas') {
+            environment {
+                JAVA_HOME = '/usr/lib/jvm/java-25-openjdk-amd64'
+            }
             steps {
                 dir('TaskPilot') {
+                    sh 'java -version'
                     sh 'chmod +x mvnw && ./mvnw -B clean test'
                 }
             }
