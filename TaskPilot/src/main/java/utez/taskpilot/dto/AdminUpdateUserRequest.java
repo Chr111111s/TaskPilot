@@ -1,0 +1,22 @@
+package utez.taskpilot.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record AdminUpdateUserRequest(
+        @NotBlank(message = "El nombre es obligatorio.")
+        @Size(min = 2, max = 100, message = "El nombre debe tener entre 2 y 100 caracteres.")
+        String name,
+
+        @NotBlank(message = "El correo es obligatorio.")
+        @Email(message = "Ingresa un correo válido.")
+        @Size(max = 150, message = "El correo no puede superar los 150 caracteres.")
+        String email
+) {
+
+    public AdminUpdateUserRequest {
+        name = name == null ? null : name.trim();
+        email = email == null ? null : email.trim();
+    }
+}

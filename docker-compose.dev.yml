@@ -1,0 +1,25 @@
+# MySQL local para desarrollo.
+# El despliegue real vive en EC2; este archivo no reemplaza el compose final.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: taskpilot-mysql-dev
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-taskpilot}
+      MYSQL_USER: ${DB_USER:-taskpilot_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-taskpilot_dev_password}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password}
+      TZ: UTC
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - taskpilot_mysql_dev:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+volumes:
+  taskpilot_mysql_dev:
