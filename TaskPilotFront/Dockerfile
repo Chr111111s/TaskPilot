@@ -12,8 +12,10 @@ RUN npm ci
 # Copiar el resto del frontend y compilar
 COPY . .
 
-# La URL de la API se resuelve por el proxy de Nginx (/api/v1)
+# Los prefijos permiten publicar la SPA bajo /front1/ y su API bajo /front1/api/.
+ARG VITE_BASE_PATH=/
 ARG VITE_API_BASE_URL=/api/v1
+ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 RUN npm run build

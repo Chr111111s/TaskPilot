@@ -43,7 +43,7 @@ pipeline {
                 dir('TaskPilotFront') {
                     sh 'npm ci --no-audit --no-fund'
                     sh 'npm run lint'
-                    sh 'npm run build'
+                    sh 'VITE_BASE_PATH=/front1/ VITE_API_BASE_URL=/front1/api/v1 npm run build'
                 }
             }
         }
@@ -51,18 +51,21 @@ pipeline {
         stage('Docker: construir imagenes de prueba') {
             steps {
                 sh 'docker build -t taskpilot-backend:${IMAGE_TAG} ./TaskPilot'
-                sh 'docker build --build-arg VITE_API_BASE_URL=/api/v1 -t taskpilot-frontend:${IMAGE_TAG} ./TaskPilotFront'
+                sh 'docker build --build-arg VITE_BASE_PATH=/front1/ --build-arg VITE_API_BASE_URL=/front1/api/v1 -t taskpilot-frontend:${IMAGE_TAG} ./TaskPilotFront'
             }
         }
 
         stage('Compose: validar configuracion') {
             steps {
-                sh '''
-                    DB_PASSWORD=ci \
-                    MYSQL_ROOT_PASSWORD=ci \
-                    JWT_SECRET=ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci-ci \
-                    docker compose -f docker-compose.yml config -q
-                '''
+                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
+                    sh '''
+                        docker compose \
+                            --project-name taskpilot \
+                            --file docker-compose.prod.yml \
+                            --env-file "$TASKPILOT_ENV" \
+                            config -q
+                    '''
+                }
             }
         }
     }
