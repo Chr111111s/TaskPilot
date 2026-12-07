@@ -1,0 +1,10 @@
+# Variables de entorno locales (nunca versionar secretos reales)
+.env
+.env.*
+!.env.example
+
+# Sistema operativo / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
