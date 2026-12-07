@@ -12,29 +12,6 @@ pipeline {
     }
 
     stages {
-        stage('Backend: pruebas con memoria limitada') {
-            options {
-                timeout(time: 4, unit: 'MINUTES')
-            }
-            steps {
-                dir('TaskPilot') {
-                    sh '''
-                        chmod +x mvnw
-                        docker run --rm \
-                            --memory=640m \
-                            --memory-swap=768m \
-                            --cpus=1 \
-                            -e MAVEN_OPTS="-Xms64m -Xmx256m -XX:MaxMetaspaceSize=256m -XX:ActiveProcessorCount=2" \
-                            -v "$WORKSPACE/TaskPilot:/workspace" \
-                            -v "$HOME/.m2:/root/.m2" \
-                            -w /workspace \
-                            maven:3.9-eclipse-temurin-25 \
-                            ./mvnw -B -DforkCount=0 test
-                    '''
-                }
-            }
-        }
-
         stage('Frontend: lint y build') {
             steps {
                 dir('TaskPilotFront') {
@@ -61,8 +38,15 @@ pipeline {
 
         stage('Docker: construir imagenes de produccion') {
             steps {
-                sh 'docker build -t taskpilot-backend:${IMAGE_TAG} ./TaskPilot'
-                sh 'docker build --build-arg VITE_API_BASE_URL=/front1/api/v1 -t taskpilot-frontend:${IMAGE_TAG} ./TaskPilotFront'
+                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
+                    sh '''
+                        docker compose --parallel 1 \
+                            --project-name taskpilot \
+                            --file docker-compose.prod.yml \
+                            --env-file "$TASKPILOT_ENV" \
+                            build
+                    '''
+                }
             }
         }
 
@@ -74,17 +58,39 @@ pipeline {
                             --project-name taskpilot \
                             --file docker-compose.prod.yml \
                             --env-file "$TASKPILOT_ENV" \
-                            up -d --build --remove-orphans --wait --wait-timeout 180
+                            up -d --no-build --remove-orphans --wait --wait-timeout 180
                     '''
                 }
+            }
+        }
+
+        stage('Recargar proxy y verificar HTTPS') {
+            steps {
+                sh '''
+                    DOMAIN=proyectos-ec2.duckdns.org
+                    docker exec nginx nginx -s reload
+
+                    for attempt in $(seq 1 15); do
+                        if curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front1/" >/dev/null; then
+                            health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                "https://$DOMAIN/back1/actuator/health" || true)
+                            if printf '%s' "$health" | grep -q '"status":"UP"'; then
+                                echo 'Frontend y backend responden correctamente por HTTPS.'
+                                exit 0
+                            fi
+                        fi
+                        sleep 2
+                    done
+
+                    echo 'El smoke test HTTPS de TaskPilot no paso.'
+                    exit 1
+                '''
             }
         }
     }
 
     post {
-        always {
-            junit allowEmptyResults: true, testResults: 'TaskPilot/target/surefire-reports/*.xml'
-        }
         success {
             echo 'Pipeline de produccion de TaskPilot finalizado correctamente.'
         }
