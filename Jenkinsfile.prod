@@ -71,12 +71,22 @@ pipeline {
                     docker exec nginx nginx -s reload
 
                     for attempt in $(seq 1 15); do
-                        if curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
-                            "https://$DOMAIN/front1/" >/dev/null; then
+                        page=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front1/" || true)
+                        if [ -n "$page" ]; then
+                            js=$(printf '%s\n' "$page" | sed -n 's/.*src="\([^"]*\.js\)".*/\1/p' | head -1)
+                            css=$(printf '%s\n' "$page" | sed -n 's/.*href="\([^"]*\.css\)".*/\1/p' | head -1)
                             health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
                                 "https://$DOMAIN/back1/actuator/health" || true)
-                            if printf '%s' "$health" | grep -q '"status":"UP"'; then
-                                echo 'Frontend y backend responden correctamente por HTTPS.'
+                            if [ -n "$js" ] && [ -n "$css" ] \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$js" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$css" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                    "https://$DOMAIN/front1/manifest.webmanifest" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                    "https://$DOMAIN/front1/sw.js" >/dev/null \
+                                && printf '%s' "$health" | grep -q '"status":"UP"'; then
+                                echo 'Frontend, assets PWA y backend responden correctamente por HTTPS.'
                                 exit 0
                             fi
                         fi

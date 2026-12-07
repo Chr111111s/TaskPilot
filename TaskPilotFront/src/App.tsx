@@ -17,7 +17,12 @@ import { TasksPage } from './pages/TasksPage'
 import { navigate } from './utils/navigation'
 
 function getPath() {
-  return window.location.pathname.replace(/\/+$/, '') || '/'
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, '')
+  const pathname = window.location.pathname
+  const appPath = basePath && (pathname === basePath || pathname.startsWith(`${basePath}/`))
+    ? pathname.slice(basePath.length)
+    : pathname
+  return appPath.replace(/\/+$/, '') || '/'
 }
 
 function SessionSplash() {

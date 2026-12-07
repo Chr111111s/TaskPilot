@@ -1,10 +1,11 @@
-const CACHE_NAME = 'taskpilot-shell-v2'
+const CACHE_NAME = 'taskpilot-shell-v3'
+const APP_BASE = new URL('./', self.location).pathname.replace(/\/$/, '')
 const SHELL_URLS = [
-  '/',
-  '/manifest.webmanifest',
-  '/taskpilot-icon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
+  `${APP_BASE}/`,
+  `${APP_BASE}/manifest.webmanifest`,
+  `${APP_BASE}/taskpilot-icon.svg`,
+  `${APP_BASE}/icons/icon-192.png`,
+  `${APP_BASE}/icons/icon-512.png`,
 ]
 
 self.addEventListener('install', (event) => {
@@ -26,10 +27,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin) return
 
+  // API responses are user-specific; never put authenticated responses in Cache Storage.
+  const apiBase = `${APP_BASE}/api`
+  if (url.pathname === apiBase || url.pathname.startsWith(`${apiBase}/`)) return
+
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(() => caches.match('/')))
+    event.respondWith(fetch(event.request).catch(() => caches.match(`${APP_BASE}/`)))
     return
   }
+
+  const isShellResource = SHELL_URLS.includes(url.pathname)
+  const isBuiltAsset = url.pathname.startsWith(`${APP_BASE}/assets/`)
+  if (!isShellResource && !isBuiltAsset) return
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
