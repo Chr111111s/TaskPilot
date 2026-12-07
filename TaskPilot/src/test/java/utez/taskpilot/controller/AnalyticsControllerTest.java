@@ -140,7 +140,10 @@ class AnalyticsControllerTest {
         createTask(user, "Pendiente", today, TaskStatus.PENDING, TaskPriority.HIGH, null);
         createTask(user, "Vencida", today.minusDays(1), TaskStatus.PENDING, TaskPriority.LOW, null);
 
-        long expectedOverdue = today.getDayOfWeek() == DayOfWeek.MONDAY ? 0 : 1;
+        boolean startsOnMonday = today.getDayOfWeek() == DayOfWeek.MONDAY;
+        long expectedOverdue = startsOnMonday ? 0 : 1;
+        long expectedPending = startsOnMonday ? 1 : 2;
+        int expectedRate = startsOnMonday ? 50 : 33;
 
         mockMvc.perform(get("/api/v1/reports/weekly")
                         .param("date", today.toString())
@@ -149,9 +152,9 @@ class AnalyticsControllerTest {
                 .andExpect(jsonPath("$.startDate").value(weekStart.toString()))
                 .andExpect(jsonPath("$.endDate").value(weekStart.plusDays(6).toString()))
                 .andExpect(jsonPath("$.completed").value(1))
-                .andExpect(jsonPath("$.pending").value(2))
+                .andExpect(jsonPath("$.pending").value(expectedPending))
                 .andExpect(jsonPath("$.overdue").value(expectedOverdue))
-                .andExpect(jsonPath("$.completionRate").value(33))
+                .andExpect(jsonPath("$.completionRate").value(expectedRate))
                 .andExpect(jsonPath("$.days.length()").value(7))
                 .andExpect(jsonPath("$.days[0].date").value(weekStart.toString()));
     }
