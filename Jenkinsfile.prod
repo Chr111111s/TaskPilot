@@ -74,8 +74,8 @@ pipeline {
                         page=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
                             "https://$DOMAIN/front1/" || true)
                         if [ -n "$page" ]; then
-                            js=$(printf '%s\n' "$page" | sed -n 's/.*src="\([^"]*\.js\)".*/\1/p' | head -1)
-                            css=$(printf '%s\n' "$page" | sed -n 's/.*href="\([^"]*\.css\)".*/\1/p' | head -1)
+                            js=$(printf '%s\n' "$page" | awk -F '"' '/<script/{print $4; exit}')
+                            css=$(printf '%s\n' "$page" | awk -F '"' '/rel="stylesheet"/{print $4; exit}')
                             health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
                                 "https://$DOMAIN/back1/actuator/health" || true)
                             if [ -n "$js" ] && [ -n "$css" ] \
