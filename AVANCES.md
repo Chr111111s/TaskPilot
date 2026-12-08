@@ -1023,11 +1023,23 @@ El proyecto ya cubre los módulos funcionales, de seguridad y de PWA de la entre
 
 El catálogo global de categorías administrado por SUPERADMIN cubre el CRUD de catálogos principales de la app.
 
-Pendientes para cerrar la entrega:
+## Infraestructura (EC2 compartido)
 
-1. Dockerfiles y `docker-compose.yml` de producción.
-2. Terraform/IaC y despliegue en AWS EC2.
-3. Jenkins, webhooks y pipelines de test/prod.
-4. Nginx, HTTPS, DuckDNS y Certbot.
-5. Integración por PR `develop -> test -> prod`.
-6. Merge de la rama funcional actual (`feature/guided-goals-ux`) en `develop`.
+Completado y verificado en vivo (8 dic 2026):
+
+- Docker, Jenkins y git instalados y corriendo en el EC2 (`i-09f0f947f93c7e2b0`).
+- `taskpilot-backend` y `taskpilot-frontend` desplegados con Docker, sin puertos publicados al host (solo `nginx` expone 80/443).
+- Pipelines `TaskPilot-test` (rama `test`, `Jenkinsfile`) y `TaskPilot-prod` (rama `prod`, `Jenkinsfile.prod`) dados de alta en Jenkins con webhook de GitHub y credenciales (`github-token`, `taskpilot-env`) gestionadas como Jenkins credentials, no en texto plano.
+- Se eliminó el job extra `TaskPilot` (CI suelto de `develop`, sin despliegue) para dejar exactamente los dos pipelines que pide la rúbrica; respaldo en `/home/ubuntu/backups/jenkins-jobs-cleanup-20261208-051755` en el propio EC2.
+- `docker-compose.yml`, `docker-compose.prod.yml`, `Dockerfile` (back y front) y `.env.example` versionados en el repo (cláusula [3]).
+- Dominio DuckDNS `proyectos-ec2.duckdns.org` apuntando al EC2, certificado Let's Encrypt válido (expira 2027-03-06) y renovación automática vía contenedor `certbot` (loop `renew` cada 12h).
+- Proxy inverso `nginx` sirviendo los 3 proyectos del equipo bajo una sola config HTTPS (`/front1`+`/back1` = TaskPilot, `/front2`+`/back2` = Cronos, `/front3`+`/back3` = Silbato). Verificado `200 OK` por HTTPS en los tres desde fuera del EC2.
+- Flujo de ramas `develop -> test -> prod` sincronizado (sin commits pendientes de propagar) y respetado vía PR.
+- Fix de PWA: el service worker registraba rutas absolutas (`/sw.js`) que rompían la instalación/offline bajo el prefijo `/front1/`; corregido y enviado por PR (`fix/pwa-sw-base-path -> develop -> test -> prod`).
+
+Pendiente (requiere una acción puntual del dueño del EC2/AWS):
+
+1. Publicar el puerto 3306 del contenedor `shared-mysql` al host (hoy solo usa `expose`, nadie puede conectarse desde fuera) — archivo corregido listo, falta aplicarlo con `docker compose up -d` en `/home/ubuntu/enviroment/mysql`.
+2. Abrir el puerto 3306/TCP en el Security Group del EC2 (`launch-wizard-1`) para que ese único puerto de MySQL sea alcanzable desde fuera, como pide la cláusula [4].
+3. Aclarar con el equipo el job de Jenkins `pmng` (repo `Christian20233tn137/cjas-pmng`): no es ninguno de los 3 proyectos de la rúbrica; decidir si se borra o se deja fuera de esta entrega.
+4. Opcional: cron/systemd timer para refrescar el IP en DuckDNS automáticamente (hoy el dominio ya resuelve bien a la IP actual, pero no hay actualización automática si la IP pública cambiara).
