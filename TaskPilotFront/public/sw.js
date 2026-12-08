@@ -27,7 +27,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin) return
 
-  // API responses are user-specific; never put authenticated responses in Cache Storage.
+  // Never cache authenticated API responses: Cache API entries are not
+  // partitioned by Authorization, so one user's /auth/me could leak to another.
   const apiBase = `${APP_BASE}/api`
   if (url.pathname === apiBase || url.pathname.startsWith(`${apiBase}/`)) return
 
