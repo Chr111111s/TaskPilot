@@ -1037,9 +1037,15 @@ Completado y verificado en vivo (8 dic 2026):
 - Flujo de ramas `develop -> test -> prod` sincronizado (sin commits pendientes de propagar) y respetado vía PR.
 - Fix de PWA: el service worker registraba rutas absolutas (`/sw.js`) que rompían la instalación/offline bajo el prefijo `/front1/`; corregido y enviado por PR (`fix/pwa-sw-base-path -> develop -> test -> prod`).
 
-Pendiente (requiere una acción puntual del dueño del EC2/AWS):
+Actualizado 8 dic 2026 (segunda pasada):
 
-1. Publicar el puerto 3306 del contenedor `shared-mysql` al host (hoy solo usa `expose`, nadie puede conectarse desde fuera) — archivo corregido listo, falta aplicarlo con `docker compose up -d` en `/home/ubuntu/enviroment/mysql`.
-2. Abrir el puerto 3306/TCP en el Security Group del EC2 (`launch-wizard-1`) para que ese único puerto de MySQL sea alcanzable desde fuera, como pide la cláusula [4].
-3. Aclarar con el equipo el job de Jenkins `pmng` (repo `Christian20233tn137/cjas-pmng`): no es ninguno de los 3 proyectos de la rúbrica; decidir si se borra o se deja fuera de esta entrega.
-4. Opcional: cron/systemd timer para refrescar el IP en DuckDNS automáticamente (hoy el dominio ya resuelve bien a la IP actual, pero no hay actualización automática si la IP pública cambiara).
+- `shared-mysql` se deja intencionalmente sin publicar al host: el equipo confirmó que solo lo consumen los backends dentro de la red interna `shared-db`, así que no aplica la cláusula del puerto 3306 expuesto. No se toca.
+- Se eliminó el job `pmng` de Jenkins (repo `Christian20233tn137/cjas-pmng`, ajeno a los 3 proyectos de la rúbrica). Respaldo en `/home/ubuntu/backups/jenkins-jobs-cleanup-20261208-051755/pmng`.
+- **Diagnóstico de fallas en Cronos y Silbato**: el EC2 es un `t3.small` (2 GiB RAM) corriendo Jenkins + los 3 stacks de producción a la vez; al levantar el stack aislado de test se queda sin memoria. Evidencia: `Silbato-test` build #1 mató `npm ci` con `Killed` (OOM); `Cronos` build #8 marcó `cronos-test-db-1` como `unhealthy` por la misma presión de memoria/swap. No es un bug de su código.
+  - Corregido en el EC2: liberados ~5 GB de disco (`docker builder prune`, imágenes `test-*` e imágenes base sin usar) y agregado un segundo swapfile de 2 GB (`/swapfile2`, persistente en `/etc/fstab`), pasando de 1 GB a 3 GB de swap total.
+  - Pendiente de confirmar: no tengo credenciales de Jenkins ni acceso de push a `JosleBe/cronos` ni `Oscarinho10/integradora-silbato`, así que no pude relanzar sus pipelines yo mismo. Falta que ellos (o quien tenga acceso a Jenkins) le den "Build Now" a `Cronos` y `Silbato-test`/`Silbato-prod` para confirmar que ya pasan con el swap adicional.
+
+Pendiente (requiere acción del equipo):
+
+1. Confirmar que `Cronos` y `Silbato-*` pasan tras el fix de swap (ver arriba).
+2. Opcional: cron/systemd timer para refrescar el IP en DuckDNS automáticamente (hoy el dominio ya resuelve bien a la IP actual, pero no hay actualización automática si la IP pública cambiara).
