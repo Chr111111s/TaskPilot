@@ -112,51 +112,7 @@ export function LoginPage() {
       />
 
       <main className="register-layout login-layout">
-        <section className="register-intro" aria-labelledby="login-page-title">
-          <p className="eyebrow">Acceso / Sesión</p>
-
-          <h1 className="register-title" id="login-page-title">
-            Entrar al <span>panel</span>
-          </h1>
-
-          <p className="lede">
-            Autentica tu cuenta para consultar el catálogo y operar tus tareas. La API valida el
-            token en cada solicitud protegida.
-          </p>
-
-          <div className="clearance-card">
-            <div className="clearance-card__head">
-              <span>Sesión</span>
-              <span className="role-code">JWT</span>
-            </div>
-            <p>
-              Tu contraseña se verifica con BCrypt. El token viaja en la cabecera
-              <code> Authorization </code> y expira automáticamente.
-            </p>
-            <div className="clearance-card__meter">
-              <span className="clearance-card__label">Transporte</span>
-              <span className="clearance-card__ticks" aria-hidden="true">
-                <span className="is-filled" />
-                <span className="is-filled" />
-                <span />
-              </span>
-              <span className="clearance-card__value">Bearer</span>
-            </div>
-          </div>
-
-          <ul className="register-notes">
-            <li>
-              <span>01</span> El correo no distingue mayúsculas ni espacios accidentales.
-            </li>
-            <li>
-              <span>02</span> Si la sesión expira, la aplicación te devuelve al login.
-            </li>
-            <li>
-              <span>03</span> Cerrar sesión elimina el token guardado en este navegador.
-            </li>
-          </ul>
-        </section>
-
+        
         <section className="register-panel" aria-labelledby="login-form-title">
           <div className="register-panel__head">
             <p className="eyebrow">Formulario / 01</p>
