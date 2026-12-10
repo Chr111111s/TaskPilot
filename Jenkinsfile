@@ -1,71 +1,115 @@
+// TaskPilot: un solo Jenkinsfile para los dos jobs.
+//   TaskPilot-test (rama test) -> pruebas + despliegue en /front-test1 (stack taskpilot-test)
+//   TaskPilot-prod (rama prod) -> despliegue en /front1 (stack taskpilot)
+// Flujo: PR develop -> test (al mergear corre TaskPilot-test), PR test -> prod (corre TaskPilot-prod).
+def ramaActual() {
+    def rama = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
+    return rama.replaceFirst(/^(origin|refs\/heads)\//, '')
+}
+
+def ambiente() {
+    return ['test', 'prod'].contains(ramaActual()) ? ramaActual() : null
+}
+
 pipeline {
     agent any
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 45, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
-    environment {
-        IMAGE_TAG = "test-${BUILD_NUMBER}"
+    triggers {
+        githubPush()
     }
 
     stages {
-        stage('Backend: pruebas') {
-            options {
-                timeout(time: 4, unit: 'MINUTES')
-            }
-            environment {
-                JAVA_HOME = '/usr/lib/jvm/java-25-openjdk-amd64'
-            }
+        stage('Validar rama') {
             steps {
-                dir('TaskPilot') {
-                    sh '''
-                        chmod +x mvnw
-                        docker run --rm \
-                            --memory=640m \
-                            --memory-swap=768m \
-                            --cpus=1 \
-                            -e MAVEN_OPTS="-Xms64m -Xmx256m -XX:MaxMetaspaceSize=256m -XX:ActiveProcessorCount=2" \
-                            -v "$WORKSPACE/TaskPilot:/workspace" \
-                            -v "$HOME/.m2:/root/.m2" \
-                            -w /workspace \
-                            maven:3.9-eclipse-temurin-25 \
-                            ./mvnw -B -DforkCount=0 test
-                    '''
+                script {
+                    if (!ambiente()) {
+                        error "Rama '${ramaActual()}' sin ambiente: solo test y prod despliegan."
+                    }
+                    echo "Rama ${ramaActual()}: ambiente ${ambiente()}."
                 }
             }
         }
 
-        stage('Frontend: lint y build') {
+        stage('Backend: pruebas') {
+            when { expression { ambiente() == 'test' } }
+            options { timeout(time: 10, unit: 'MINUTES') }
+            steps {
+                sh '/var/lib/jenkins/deploy/run-tests.sh taskpilot'
+            }
+        }
+
+        stage('Frontend: lint') {
             steps {
                 dir('TaskPilotFront') {
                     sh 'npm ci --no-audit --no-fund'
                     sh 'npm run lint'
-                    sh 'VITE_BASE_PATH=/front1/ VITE_API_BASE_URL=/front1/api/v1 npm run build'
                 }
             }
         }
 
-        stage('Docker: construir imagenes de prueba') {
+        // Construye, levanta el stack taskpilot-test, recarga Nginx y hace smoke test HTTPS.
+        stage('Desplegar test') {
+            when { expression { ambiente() == 'test' } }
             steps {
-                sh 'docker build -t taskpilot-backend:${IMAGE_TAG} ./TaskPilot'
-                sh 'docker build --build-arg VITE_BASE_PATH=/front1/ --build-arg VITE_API_BASE_URL=/front1/api/v1 -t taskpilot-frontend:${IMAGE_TAG} ./TaskPilotFront'
+                sh '/var/lib/jenkins/deploy/deploy.sh taskpilot test'
             }
         }
 
-        stage('Compose: validar configuracion') {
+        stage('Desplegar produccion') {
+            when { expression { ambiente() == 'prod' } }
+            environment {
+                IMAGE_TAG = 'latest'
+            }
             steps {
                 withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
                     sh '''
-                        docker compose \
-                            --project-name taskpilot \
-                            --file docker-compose.prod.yml \
-                            --env-file "$TASKPILOT_ENV" \
-                            config -q
+                        dc() {
+                            docker compose \
+                                --project-name taskpilot \
+                                --file docker-compose.prod.yml \
+                                --env-file "$TASKPILOT_ENV" "$@"
+                        }
+                        dc config -q
+                        dc --parallel 1 build
+                        dc up -d --no-build --remove-orphans --wait --wait-timeout 180
                     '''
                 }
+            }
+        }
+
+        stage('Smoke test HTTPS produccion') {
+            when { expression { ambiente() == 'prod' } }
+            steps {
+                sh '''
+                    DOMAIN=proyectos-ec2.duckdns.org
+                    docker exec nginx nginx -s reload
+
+                    for attempt in $(seq 1 15); do
+                        page=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front1/" || true)
+                        if [ -n "$page" ]; then
+                            js=$(printf '%s\n' "$page" | awk -F '"' '/<script/{print $4; exit}')
+                            health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                "https://$DOMAIN/back1/actuator/health" || true)
+                            if [ -n "$js" ] \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$js" >/dev/null \
+                                && printf '%s' "$health" | grep -q '"status":"UP"'; then
+                                echo 'Frontend y backend de produccion responden por HTTPS.'
+                                exit 0
+                            fi
+                        fi
+                        sleep 2
+                    done
+
+                    echo 'El smoke test HTTPS de TaskPilot produccion no paso.'
+                    exit 1
+                '''
             }
         }
     }
@@ -75,10 +119,10 @@ pipeline {
             junit allowEmptyResults: true, testResults: 'TaskPilot/target/surefire-reports/*.xml'
         }
         success {
-            echo 'Pipeline de pruebas de TaskPilot finalizado correctamente.'
+            echo "Pipeline de TaskPilot (${ambiente()}) finalizado correctamente."
         }
         failure {
-            echo 'El pipeline de pruebas de TaskPilot fallo. Revisa las etapas y reportes.'
+            echo "El pipeline de TaskPilot (${ambiente()}) fallo. Revisa las etapas."
         }
     }
 }
