@@ -27,6 +27,7 @@ export function RoleCard({ role, index }: RoleCardProps) {
         </header>
 
         <p className="role-description">{detail.description}</p>
+         <p className="role-description">{detail.description}</p>
 
         <ul className="role-tags" aria-label={`Alcance de ${detail.title}`}>
           {detail.tags.map((tag) => (
