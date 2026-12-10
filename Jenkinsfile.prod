@@ -1,0 +1,111 @@
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        IMAGE_TAG = 'latest'
+    }
+
+    stages {
+        stage('Frontend: lint y build') {
+            steps {
+                dir('TaskPilotFront') {
+                    sh 'npm ci --no-audit --no-fund'
+                    sh 'npm run lint'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Compose: validar configuracion de produccion') {
+            steps {
+                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
+                    sh '''
+                        docker compose \
+                            --project-name taskpilot \
+                            --file docker-compose.prod.yml \
+                            --env-file "$TASKPILOT_ENV" \
+                            config -q
+                    '''
+                }
+            }
+        }
+
+        stage('Docker: construir imagenes de produccion') {
+            steps {
+                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
+                    sh '''
+                        docker compose --parallel 1 \
+                            --project-name taskpilot \
+                            --file docker-compose.prod.yml \
+                            --env-file "$TASKPILOT_ENV" \
+                            build
+                    '''
+                }
+            }
+        }
+
+        stage('Desplegar produccion') {
+            steps {
+                withCredentials([file(credentialsId: 'taskpilot-env', variable: 'TASKPILOT_ENV')]) {
+                    sh '''
+                        docker compose \
+                            --project-name taskpilot \
+                            --file docker-compose.prod.yml \
+                            --env-file "$TASKPILOT_ENV" \
+                            up -d --no-build --remove-orphans --wait --wait-timeout 180
+                    '''
+                }
+            }
+        }
+
+        stage('Recargar proxy y verificar HTTPS') {
+            steps {
+                sh '''
+                    DOMAIN=proyectos-ec2.duckdns.org
+                    docker exec nginx nginx -s reload
+
+                    for attempt in $(seq 1 15); do
+                        page=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front1/" || true)
+                        if [ -n "$page" ]; then
+                            js=$(printf '%s\n' "$page" | awk -F '"' '/<script/{print $4; exit}')
+                            css=$(printf '%s\n' "$page" | awk -F '"' '/rel="stylesheet"/{print $4; exit}')
+                            health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                "https://$DOMAIN/back1/actuator/health" || true)
+                            if [ -n "$js" ] && [ -n "$css" ] \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$js" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$css" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                    "https://$DOMAIN/front1/manifest.webmanifest" >/dev/null \
+                                && curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                                    "https://$DOMAIN/front1/sw.js" >/dev/null \
+                                && printf '%s' "$health" | grep -q '"status":"UP"'; then
+                                echo 'Frontend, assets PWA y backend responden correctamente por HTTPS.'
+                                exit 0
+                            fi
+                        fi
+                        sleep 2
+                    done
+
+                    echo 'El smoke test HTTPS de TaskPilot no paso.'
+                    exit 1
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline de produccion de TaskPilot finalizado correctamente.'
+        }
+        failure {
+            echo 'El pipeline de produccion de TaskPilot fallo. Revisa las etapas y reportes.'
+        }
+    }
+}
